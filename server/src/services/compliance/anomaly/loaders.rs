@@ -21,7 +21,8 @@ pub async fn lecturer_loads<C: ConnectionTrait>(db: &C) -> Result<Vec<LecturerLo
     Ok(sum_loads(per_class))
 }
 
-/// Sums the SKS of each class, keyed `(lecturer, semester, class)`, into one load per (lecturer, semester).
+/// Sums the SKS of each class, keyed `(lecturer, semester, class)`, into one load per (lecturer, semester),
+/// ordered by (semester, lecturer): detectors break score ties by input order.
 fn sum_loads(per_class: HashMap<(Uuid, String, Uuid), f64>) -> Vec<LecturerLoad> {
     let mut totals: HashMap<(Uuid, String), (f64, u32)> = HashMap::new();
     for ((lecturer, semester, _), sks) in per_class {
@@ -29,10 +30,12 @@ fn sum_loads(per_class: HashMap<(Uuid, String, Uuid), f64>) -> Vec<LecturerLoad>
         t.0 += sks;
         t.1 += 1;
     }
-    totals
+    let mut loads: Vec<LecturerLoad> = totals
         .into_iter()
         .map(|((lecturer_id, semester), (credits, classes))| LecturerLoad { lecturer_id, semester, credits, classes })
-        .collect()
+        .collect();
+    loads.sort_by(|a, b| (&a.semester, a.lecturer_id).cmp(&(&b.semester, b.lecturer_id)));
+    loads
 }
 
 /// Classes with their enrolment and, when `nilai_perkuliahan_kelas` has the class, the share of KRS students graded.
@@ -47,7 +50,7 @@ pub async fn class_enrolments<C: ConnectionTrait>(db: &C) -> Result<Vec<ClassEnr
             (krs > 0).then(|| (class, (f64::from(got) / f64::from(krs)).min(1.0)))
         })
         .collect();
-    Ok(kelas_kuliah::Entity::find()
+    let mut classes: Vec<ClassEnrolment> = kelas_kuliah::Entity::find()
         .all(db)
         .await?
         .into_iter()
@@ -62,7 +65,9 @@ pub async fn class_enrolments<C: ConnectionTrait>(db: &C) -> Result<Vec<ClassEnr
                 graded_ratio: graded.get(&c.id_kelas_kuliah).copied().unwrap_or(1.0),
             })
         })
-        .collect())
+        .collect();
+    classes.sort_by(|a, b| (&a.semester, a.class_id).cmp(&(&b.semester, b.class_id)));
+    Ok(classes)
 }
 
 /// Builds a term from the columns of one `perkuliahan_mahasiswa` row, ordered
@@ -91,7 +96,7 @@ pub async fn student_terms<C: ConnectionTrait>(db: &C) -> Result<Vec<StudentTerm
         .filter(|m| m.deleted_at.is_none())
         .filter_map(|m| Some((m.id_registrasi_mahasiswa?, m.id)))
         .collect();
-    Ok(perkuliahan_mahasiswa::Entity::find()
+    let mut terms: Vec<StudentTerm> = perkuliahan_mahasiswa::Entity::find()
         .all(db)
         .await?
         .into_iter()
@@ -100,7 +105,9 @@ pub async fn student_terms<C: ConnectionTrait>(db: &C) -> Result<Vec<StudentTerm
             let values = [p.ips, p.ipk, p.sks_semester, p.sks_total, p.biaya_kuliah_smt];
             student_term(p.id_registrasi_mahasiswa, p.id_semester, values, &students)
         })
-        .collect())
+        .collect();
+    terms.sort_by(|a, b| (&a.semester, a.student_id).cmp(&(&b.semester, b.student_id)));
+    Ok(terms)
 }
 
 /// Entry year from a FEEDER period id such as `20231` (year + semester digit).
@@ -115,7 +122,7 @@ fn period_year(period: &str) -> Option<f64> {
 
 pub async fn student_spans<C: ConnectionTrait>(db: &C, today: NaiveDate) -> Result<Vec<StudentSpan>, DbErr> {
     let now = f64::from(today.year()) + f64::from(today.ordinal0()) / 365.0;
-    Ok(mahasiswa::Entity::find()
+    let mut spans: Vec<StudentSpan> = mahasiswa::Entity::find()
         .all(db)
         .await?
         .into_iter()
@@ -128,7 +135,9 @@ pub async fn student_spans<C: ConnectionTrait>(db: &C, today: NaiveDate) -> Resu
                 .or_else(|| m.id_periode_keluar.as_deref().and_then(period_year));
             Some(StudentSpan { student_id: m.id, years: (end.unwrap_or(now) - start).max(0.0), active: end.is_none() })
         })
-        .collect())
+        .collect();
+    spans.sort_by_key(|s| s.student_id);
+    Ok(spans)
 }
 
 #[cfg(test)]

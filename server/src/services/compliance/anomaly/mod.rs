@@ -45,12 +45,18 @@ impl Severity {
             Self::Low
         }
     }
-}
 
-impl Severity {
-    /// Severity of an ML detection from its soft-voted percentile rank.
+    /// Severity of an ML detection from its soft-voted percentile rank. Ranks of flagged entities sit
+    /// near 1, so the bands are narrower than in [`Severity::from_score`]. The thresholds are an
+    /// initial proposal that has not been validated against reviewed cases.
     pub fn from_rank(score: f64) -> Self {
-        Self::from_score(score)
+        if score >= 0.99 {
+            Self::High
+        } else if score >= 0.95 {
+            Self::Medium
+        } else {
+            Self::Low
+        }
     }
 }
 
@@ -178,7 +184,7 @@ fn ml_detections(
                 detector: "hybrid",
                 rule_code: None,
                 score: vote[k],
-                severity: Severity::from_score(vote[k]),
+                severity: Severity::from_rank(vote[k]),
                 evidence: serde_json::json!({
                     "semester": semester,
                     "features": features,
