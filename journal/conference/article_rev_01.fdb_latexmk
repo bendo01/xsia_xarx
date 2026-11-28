@@ -1,5 +1,5 @@
 # Fdb version 4
-["pdflatex"] 1795700988.30549 "article_rev_01.tex" "article_rev_01.pdf" "article_rev_01" 1795700991.43634 0
+["pdflatex"] 1795900345.96992 "article_rev_01.tex" "article_rev_01.pdf" "article_rev_01" 1795900348.447 0
   "/usr/share/texmf-dist/fonts/enc/dvips/base/8r.enc" 1775415801 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
   "/usr/share/texmf-dist/fonts/map/fontname/texfonts.map" 1775415801 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texmf-dist/fonts/tfm/adobe/times/ptmb7t.tfm" 1775415801 2172 fd0c924230362ff848a33632ed45dc23 ""
@@ -33,6 +33,7 @@
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb" 1775415801 32762 224316ccc9ad3ca0423a14971cfa7fc1 ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb" 1775415801 32726 0a1aea6fcd6468ee2cf64d891f5c43c8 ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb" 1775415801 32569 5e5ddc8df908dea60932f3c484a54c0d ""
+  "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb" 1775415801 32587 1788b0c1c5b39540c96f5e42ccd6dae8 ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb" 1775415801 32716 08e384dc442464e7285e891af9f45947 ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb" 1775415801 32626 4f5c1b83753b1dd3a97d1b399a005b4b ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb" 1775415801 34694 ad62b13721ee8eda1dcc8993c8bd7041 ""
@@ -166,9 +167,9 @@
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1793499881 5385779 47c0c393a77fd4a098bacfd57d66b88a ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1793499685 2328188 c9608c77c511b30a339d01369613397a ""
   "IEEEtran.cls" 1793603631.86422 288304 b67b6fc6c2abb39f9b461923f5199343 ""
-  "article_rev_01.aux" 1795700991.01934 7723 ef0f0bfe1d96ce382e43fd044130e1de "pdflatex"
-  "article_rev_01.out" 1795700991.02334 3528 681b648ace17296bf3e932899bda9114 "pdflatex"
-  "article_rev_01.tex" 1795700907.85387 38224 aa01c0f50a8b05675fd4490f7611d85a ""
+  "article_rev_01.aux" 1795900347.98053 7713 eaccb485d423b4d1da617c53defe40fc "pdflatex"
+  "article_rev_01.out" 1795900347.98353 3528 681b648ace17296bf3e932899bda9114 "pdflatex"
+  "article_rev_01.tex" 1795900345.7415 38488 e9cd56dae6d32f1b145d53d784c9b582 ""
   "fig_scatter_ae.pdf" 1795700860.17866 67835 c75ae66b0957477c42cc38ee00651792 ""
   (generated)
   "article_rev_01.aux"

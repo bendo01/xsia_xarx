@@ -62,9 +62,9 @@ Rule-Based and Machine Learning Methods on PDDIKTI
 
 1. Which violations do Feeder rules detect?
 2. Can unsupervised detectors find records that satisfy all rules?
-3. Does combining both improve detection?
+3. How does detection performance differ across data entities?
 
-<!-- Contributions: rule set mapped to PDDIKTI attributes, evaluation protocol with injected anomalies, empirical comparison of rules, Isolation Forest, LOF, autoencoder and their combination. -->
+<!-- Contributions: rule set mapped to PDDIKTI attributes, evaluation protocol with injected anomalies, empirical comparison of rules, Isolation Forest, LOF and autoencoder. -->
 
 ---
 
@@ -90,46 +90,44 @@ From the Feeder PDDIKTI guide
 - Semester credits > 24
 - Course credit components do not add up, or credits > 9
 - Realized meetings > 18
-- Overlapping study periods, duplicate students
+- Overlapping study periods, duplicate students *(not evaluated)*
 
-<!-- Four Feeder validations are excluded: DUKCAPIL identity check (external data), gender consistency (no reference value), students without registration and missing study program settings (not record-level). -->
+<!-- Overlapping study periods and duplicate students are listed in the paper but not evaluated in the experiments. Four Feeder validations are excluded: DUKCAPIL identity check (external data), gender consistency (no reference value), students without registration and missing study program settings (not record-level). -->
 
 ---
 
 # Pipeline
 
 ```svg
-<svg viewBox="0 0 800 320">
+<svg viewBox="0 0 800 380">
   <defs>
     <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/>
     </marker>
   </defs>
   <g fill="none" stroke="var(--accent)" stroke-width="2">
-    <rect x="20" y="30" width="200" height="70" rx="8"/>
-    <rect x="300" y="30" width="200" height="70" rx="8"/>
-    <rect x="580" y="30" width="200" height="70" rx="8"/>
-    <rect x="20" y="220" width="200" height="70" rx="8"/>
-    <rect x="300" y="220" width="200" height="70" rx="8"/>
-    <rect x="580" y="220" width="200" height="70" rx="8"/>
-    <line x1="220" y1="65" x2="296" y2="65" marker-end="url(#a)"/>
-    <line x1="500" y1="65" x2="576" y2="65" marker-end="url(#a)"/>
-    <line x1="680" y1="100" x2="680" y2="216" marker-end="url(#a)"/>
-    <line x1="580" y1="255" x2="504" y2="255" marker-end="url(#a)"/>
-    <line x1="300" y1="255" x2="224" y2="255" marker-end="url(#a)"/>
+    <rect x="300" y="5" width="200" height="65" rx="8"/>
+    <rect x="300" y="100" width="200" height="65" rx="8"/>
+    <rect x="130" y="205" width="200" height="65" rx="8"/>
+    <rect x="470" y="205" width="200" height="65" rx="8"/>
+    <rect x="300" y="310" width="200" height="65" rx="8"/>
+    <line x1="400" y1="70" x2="400" y2="96" marker-end="url(#a)"/>
+    <line x1="350" y1="165" x2="250" y2="201" marker-end="url(#a)"/>
+    <line x1="450" y1="165" x2="550" y2="201" marker-end="url(#a)"/>
+    <line x1="250" y1="270" x2="350" y2="306" marker-end="url(#a)"/>
+    <line x1="550" y1="270" x2="450" y2="306" marker-end="url(#a)"/>
   </g>
   <g font-size="18" text-anchor="middle" fill="var(--foreground)">
-    <text x="120" y="60">PDDIKTI tables</text><text x="120" y="82" font-size="14">replicated Feeder data</text>
-    <text x="400" y="60">Anomaly injection</text><text x="400" y="82" font-size="14">10 seeds</text>
-    <text x="680" y="60">Rule-based</text><text x="680" y="82" font-size="14">detection</text>
-    <text x="680" y="250">ML detectors</text><text x="680" y="272" font-size="14">IF, LOF, autoencoder</text>
-    <text x="400" y="250">Percentile rank</text><text x="400" y="272" font-size="14">+ soft vote</text>
-    <text x="120" y="250">Evaluation</text><text x="120" y="272" font-size="14">AUC, P@k, recall</text>
+    <text x="400" y="33">Anomaly injection</text><text x="400" y="55" font-size="13">10 seeds</text>
+    <text x="400" y="128">PDDIKTI tables</text><text x="400" y="150" font-size="13">replicated Feeder data</text>
+    <text x="230" y="233">Rule-based</text><text x="230" y="255" font-size="13">detection</text>
+    <text x="570" y="233">ML detectors</text><text x="570" y="255" font-size="13">IF, LOF, autoencoder</text>
+    <text x="400" y="338">Evaluation</text><text x="400" y="360" font-size="13">AUC, P@k, recall</text>
   </g>
 </svg>
 ```
 
-<!-- Injected anomalies are added to a copy of the tables; rules and ML detectors are scored against injected labels. Rules and ML run in parallel and are merged by the combined detector. -->
+<!-- Injected anomalies are added to a copy of the tables. Rules and ML detectors are applied independently, and each is scored against the injected labels. -->
 
 ---
 
@@ -141,9 +139,9 @@ From the Feeder PDDIKTI guide
 | LOF              | Local density ratio       |
 | Autoencoder      | Reconstruction error      |
 
-Scores merged by **percentile rank** + soft vote
+Each detector ranks records by **its own score**
 
-<!-- IF: 200 trees. LOF: k=20. Autoencoder: MLP with three hidden layers, up to 400 iterations. Features standardized per entity. Combined detector ranks rule-flagged records first, then orders the rest by mean ML percentile rank. -->
+<!-- IF: 200 trees. LOF: k=20. Autoencoder: MLP with three hidden layers, up to 400 iterations. Features standardized per entity. -->
 
 ---
 
@@ -154,19 +152,19 @@ Scores merged by **percentile rank** + soft vote
 - **Rule-based**: violate a rule on purpose
 - **Subtle**: satisfy every rule, deviate in combination
 
-<!-- Metrics: precision, recall, F1 for rules; AUC, Precision@k and top-k recall for ML and combined. Results are detection capability under controlled conditions, not prevalence of real violations. -->
+<!-- Metrics: precision, recall, F1 for rules; AUC and Precision@k for ML and rules; top-k recall by anomaly type. Results are detection capability under controlled conditions, not prevalence of real violations. -->
 
 ---
 
 # Result 1: AUC
 
-| Entity           | Rules | IF    | LOF   | AE    | Combined  |
-| ---------------- | ----: | ----: | ----: | ----: | --------: |
-| Student-semester | 0.904 | 0.826 | 0.884 | 0.888 | **0.982** |
-| Course           | 1.000 | 0.983 | 0.993 | 0.908 | **1.000** |
-| Teaching         | 0.750 | **0.979** | 0.865 | 0.872 | 0.971 |
+| Entity           | Rules | IF    | LOF   | AE    |
+| ---------------- | ----: | ----: | ----: | ----: |
+| Student-semester | **0.906** | 0.825 | 0.887 | 0.880 |
+| Course           | **1.000** | 0.986 | 0.993 | 0.890 |
+| Teaching         | 0.750 | **0.981** | 0.882 | 0.864 |
 
-<!-- Rules reach 0.904 on student-semester because the rule-based four fifths are ranked perfectly and the subtle fifth is tied: 0.8 + 0.2 x 0.5. Courses: all injected anomalies break an arithmetic rule. -->
+<!-- Rules reach 0.906 on student-semester because the rule-based four fifths are ranked perfectly and the subtle fifth is tied: about 0.8 + 0.2 x 0.5. Courses: all injected anomalies break an arithmetic rule. -->
 
 ---
 
@@ -176,8 +174,8 @@ Top-k recall on records that satisfy every rule
 
 | Entity           | Rules | IF    | LOF   | AE    |
 | ---------------- | ----: | ----: | ----: | ----: |
-| Student-semester | 0.049 | 0.015 | 0.308 | **0.390** |
-| Teaching         | 0.027 | **0.661** | **0.668** | 0.144 |
+| Student-semester | 0.072 | 0.018 | 0.315 | **0.341** |
+| Teaching         | 0.027 | 0.690 | **0.695** | 0.105 |
 
 Best detector depends on the entity
 
@@ -185,28 +183,27 @@ Best detector depends on the entity
 
 ---
 
-# Result 3: flags
+# Result 3: rule flags
 
-| Entity           | Method   | Precision | Recall |
-| ---------------- | -------- | --------: | -----: |
-| Student-semester | Rules    | 1.000     | 0.808  |
-|                  | Combined | 0.638     | 0.868  |
-| Teaching         | Rules    | 1.000     | 0.500  |
-|                  | Combined | 0.410     | 0.854  |
+| Entity           | Precision | Recall |    F1 |
+| ---------------- | --------: | -----: | ----: |
+| Student-semester |     1.000 |  0.813 | 0.897 |
+| Course           |     1.000 |  1.000 | 1.000 |
+| Teaching         |     1.000 |  0.500 | 0.667 |
 
-Rules never false-alarm. Combined recovers more, at a cost in precision.
+Rules never false-alarm, but miss the subtle share
 
-<!-- Course: both reach recall 1.000; combined precision 0.811. Rule precision of 1.0 is by construction, since injections come from the same rules. -->
+<!-- Rules are the only method that produces a binary flag. Precision of 1.0 is by construction, since injections come from the same rules. -->
 
 ---
 
 # Analysis by entity
 
-- **Student-semester**: autoencoder best ML; combined AUC 0.982
+- **Student-semester**: rules lead on AUC (0.906); LOF best ML AUC (0.887), autoencoder best P@k (0.493)
 - **Courses**: rules are hard to beat; ML adds little
-- **Teaching**: ML matters most, IF 0.979 vs rules 0.750
+- **Teaching**: ML matters most, IF 0.981 vs rules 0.750
 
-<!-- Teaching: realized/planned meeting ratio is likely a strong low-dimensional signal (not tested). The unweighted vote is slightly below IF, so weighted voting is a natural extension. Autoencoder variance on courses reflects only 348 records. -->
+<!-- Teaching: realized/planned meeting ratio is likely a strong low-dimensional signal (not tested). Autoencoder variance on courses reflects only 348 records. -->
 
 ---
 
@@ -225,7 +222,7 @@ Rules never false-alarm. Combined recovers more, at a cost in precision.
 - One institution, three study programs
 - Default or lightly tuned hyperparameters
 
-<!-- Teaching data: 339 of 1,636 records (20.7%) already have zero realized meetings, overlapping the injected subtle values; 25 of 410 subtle injections left the value unchanged. -->
+<!-- Teaching data: 339 of 1,636 records (20.7%) already have zero realized meetings, overlapping the injected subtle values; 29 of 410 subtle injections left the value unchanged. -->
 
 ---
 
@@ -235,7 +232,7 @@ Rules never false-alarm. Combined recovers more, at a cost in precision.
 - ML: recovers part of the subtle ones, entity-dependent
 - Rules and ML are **complementary**
 
-**Next**: real violations, more institutions, weighted voting, link flags to regulation text with RAG
+**Next**: real violations, more institutions, combining rule flags with detector scores, RAG links to regulation text
 
 ---
 

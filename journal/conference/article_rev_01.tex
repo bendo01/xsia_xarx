@@ -92,10 +92,10 @@ Anomaly detection has been applied to aberrant student responses in intelligent 
 
 \section{Data and Regulatory Rules}\label{sec:data}
 \subsection{PDDIKTI Dataset}
-The data are replicated from the Feeder PDDIKTI web service into a relational store, one table per Feeder entity. Table~\ref{tab:data} summarizes the entities used in this study.
+The data are replicated from the Feeder PDDIKTI web service into a relational store, one table per Feeder entity. Table~\ref{tab:data} summarizes the entities and attributes referred to in this study; the experiments use the three entities marked with an asterisk.
 
 \begin{table}[htbp]
-\caption{PDDIKTI Entities and Attributes Used}
+\caption{PDDIKTI Entities and Attributes}
 \begin{center}
 \begin{tabular}{L{0.27\columnwidth}L{0.61\columnwidth}}
 \toprule
@@ -104,12 +104,13 @@ The data are replicated from the Feeder PDDIKTI web service into a relational st
 Student biodata & name, birth place, birth date \\
 Student education history & registration type, recognized credits, entry and exit period, entry and exit date \\
 Student transfer grades & recognized course credits, recognized grade \\
-Student semester activity & semester GPA, cumulative GPA, semester credits, total credits, status \\
-Course & total credits, lecture, practicum, field practice, and simulation credits \\
+Student semester activity$^{*}$ & semester GPA, cumulative GPA, semester credits, total credits, status \\
+Course$^{*}$ & total credits, lecture, practicum, field practice, and simulation credits \\
 Class & capacity, number of students, credits \\
-Lecturer teaching activity & planned and realized meetings, substance credits \\
+Lecturer teaching activity$^{*}$ & planned and realized meetings, substance credits \\
 Study period & start and end date, number of meeting weeks, new-student target and re-registration counts \\
 \bottomrule
+\multicolumn{2}{l}{$^{*}$Used in the experiments.}
 \end{tabular}
 \label{tab:data}
 \end{center}
@@ -130,19 +131,21 @@ The explicit rules are taken from the built-in validation of the Feeder PDDIKTI 
 \midrule
 Student & Exit period earlier than entry period; entry date not before graduation date; age under 10 years \\
 Student & New admission with recognized credits $>0$; transfer or degree-conversion admission with recognized credits $=0$, or $>0$ without transfer grades \\
-Student activity & GPA $>4.0$; semester GPA $>4.0$; GPA $=0$ while semester GPA $>0$; total and semester credits both $0$ while enrollment exists \\
-Student activity & Semester credit load $>24$ \\
-Course & Sum of lecture, practicum, field practice, and simulation credits differs from course credits, equals $0$, or course credits $>9$ \\
-Lecturer activity & Realized meetings $>18$ \\
+Student activity$^{*}$ & GPA $>4.0$; semester GPA $>4.0$; GPA $=0$ while semester GPA $>0$ \\
+Student activity & Total and semester credits both $0$ while enrollment exists \\
+Student activity$^{*}$ & Semester credit load $>24$ \\
+Course$^{*}$ & Sum of lecture, practicum, field practice, and simulation credits differs from course credits, equals $0$, or course credits $>9$ \\
+Lecturer activity$^{*}$ & Realized meetings $>18$ \\
 Study period & Overlapping lecture periods within one study program \\
 Student & Duplicate records by name, birth date, and birth place \\
 \bottomrule
+\multicolumn{2}{l}{$^{*}$Evaluated in the experiments.}
 \end{tabular}
 \label{tab:rules}
 \end{center}
 \end{table}
 
-All rules in Table~\ref{tab:rules} map to attributes available in the replicated schema. Four further validations in the Feeder guide are excluded. The identity check against the civil registry (DUKCAPIL) requires an external source: under the population administration law, the population data used for all purposes come from the ministry responsible for home affairs, which grants access rights to registered users and prohibits disseminating the data beyond their authority (Articles 58(4) and 79(2)--(3)) \cite{uu24_2013}. These data are therefore not part of the PDDIKTI replica. The check that a student's gender is consistent is not specified in the guide, so its reference value cannot be determined from PDDIKTI data alone. The check for students without a registration is an existence check across tables and not a check on the values of a record, and the check for study programs missing from the period settings concerns institutional configuration and not individual records; both fall outside the record-level entities studied here. The experiments cover three entities for which the rules are directly evaluable: student-semester records, courses, and lecturer teaching activities (1{,}636 records with planned and realized meetings).
+All rules in Table~\ref{tab:rules} map to attributes available in the replicated schema. Four further validations in the Feeder guide are excluded. The identity check against the civil registry (DUKCAPIL) requires an external source: under the population administration law, the population data used for all purposes come from the ministry responsible for home affairs, which grants access rights to registered users and prohibits disseminating the data beyond their authority (Articles 58(4) and 79(2)--(3)) \cite{uu24_2013}. These data are therefore not part of the PDDIKTI replica. The check that a student's gender is consistent is not specified in the guide, so its reference value cannot be determined from PDDIKTI data alone. The check for students without a registration is an existence check across tables and not a check on the values of a record, and the check for study programs missing from the period settings concerns institutional configuration and not individual records; both fall outside the record-level entities studied here. The experiments evaluate the rules marked in Table~\ref{tab:rules}, which cover three entities: student-semester records, courses, and lecturer teaching activities (1{,}636 records with planned and realized meetings). The remaining rules in the table are not evaluated in this paper.
 
 % TODO: confirm which rules are applicable to the dataset; add regulation-based rules
 % (e.g., lecturer teaching load) only if the data fields exist in PDDIKTI.
@@ -172,7 +175,7 @@ Fig.~\ref{fig:pipeline} shows the pipeline. Anomalies are first injected into a 
 \end{figure}
 
 \subsection{Rule-Based Detection}
-Each rule in Table~\ref{tab:rules} is implemented as a predicate $r_k(x)\in\{0,1\}$ over a record $x$ of the relevant entity. A record is flagged when $\max_k r_k(x)=1$, and the set of violated rules is kept as the explanation. Rules are evaluated per entity table, so no join with an external system is required.
+Each evaluated rule in Table~\ref{tab:rules} is implemented as a predicate $r_k(x)\in\{0,1\}$ over a record $x$ of the relevant entity. A record is flagged when $\max_k r_k(x)=1$. Rules are evaluated per entity table, so no join with an external system is required.
 
 \subsection{Machine Learning Outlier Detection}
 Three unsupervised detectors are applied to numeric features derived from the same tables (Table~\ref{tab:detectors} summarizes their characteristics):
@@ -202,7 +205,7 @@ Autoencoder & reconstruction error & unusual feature combinations & needs enough
 \end{table}
 
 \subsection{Evaluation with Injected Anomalies}
-The extracted data already pass the Feeder validation, so almost no rule violations remain (Section~\ref{sec:data}). Ground truth is therefore created by injecting anomalies into a copy of the data. For each rule in Table~\ref{tab:rules}, a fixed fraction of randomly chosen records is modified so that it violates that rule, for example setting cumulative GPA above 4.0, raising semester credits above 24, or setting an exit period before the entry period. Two further groups are injected to test the ML detectors beyond the explicit rules: records that stay within every rule threshold but deviate in combination (for example high credit load with very low GPA), and records with values shifted by a multiple of the attribute standard deviation. Injected records are labeled as anomalies and all others as normal. In total, 5\% of the records of each entity are injected, split equally among the injection types of that entity (student-semester: four rule-based types and one subtle type; course: three rule-based types; teaching: one rule-based and one subtle type). Subtle anomalies are defined only for student-semester and teaching records. The injection is repeated with 10 random seeds.
+The extracted data already pass the Feeder validation, so no violations of the evaluated rules remain (Section~\ref{sec:results}). Ground truth is therefore created by injecting anomalies into a copy of the data. Randomly chosen records are modified so that they violate one of the evaluated rules, for example by setting cumulative GPA above 4.0, raising semester credits above 24, or setting realized meetings above 18. A further group is injected to test the ML detectors beyond the explicit rules: subtle records that stay within every rule threshold but deviate in combination, such as a high credit load with a very low semester GPA, or realized meetings far below the planned number. Injected records are labeled as anomalies and all others as normal. In total, 5\% of the records of each entity are injected, split equally among the injection types of that entity (student-semester: four rule-based types and one subtle type; course: three rule-based types; teaching: one rule-based and one subtle type). Subtle anomalies are defined only for student-semester and teaching records. The injection is repeated with 10 random seeds.
 
 \subsection{Experimental Setup and Evaluation Metrics}
 Rule-based detection is evaluated by precision, recall, and F1-score against the injected labels. The ML detectors are evaluated by the area under the ROC curve (AUC) and Precision@$k$, with $k$ equal to the number of injected anomalies. Results are reported as mean and standard deviation over the 10 injections. The rule-based method is scored by its binary flag. Each ML detector ranks the records of an entity by its own anomaly score. Precision@$k$ is $|\{\text{top-}k\}\cap A|/k$ for the set $A$ of injected anomalies, and the AUC is the probability that a randomly chosen anomaly receives a higher score than a randomly chosen normal record, the metric also used in recent benchmarks \cite{han2022adbench}. The recall of the top-$k$ set is also reported separately for rule-based and subtle anomalies. Because the injected anomalies are synthetic, the results measure detection capability under controlled conditions rather than the prevalence of real violations.
@@ -229,10 +232,10 @@ Reported metrics & precision, recall, F1 (rules); AUC, Precision@$k$, top-$k$ re
 \end{table}
 
 \subsection{Explainability of Findings}
-A flagged record is only useful to an auditor if the reason is visible. For rule-based detections the explanation is the set of violated rules, which refers directly to a criterion in Table~\ref{tab:rules}. For ML detections no rule exists, so the explanation is the feature vector of the record together with the three individual scores. A reviewer can then see, for example, that a record is unusual for the autoencoder but not for Isolation Forest, which usually points to an unusual combination of values rather than one extreme value. This distinction is useful because it tells the reviewer whether to look for a single wrong field or for an inconsistency between fields.
+A flagged record is only useful to an auditor if the reason is visible. For rule-based detections the explanation can be the set of violated rules, which refers directly to a criterion in Table~\ref{tab:rules}. For ML detections no rule exists, so the explanation can be the feature vector of the record together with the three individual scores. A reviewer could then see, for example, that a record is unusual for the autoencoder but not for Isolation Forest, which usually points to an unusual combination of values rather than one extreme value. This distinction is useful because it tells the reviewer whether to look for a single wrong field or for an inconsistency between fields. The experiments in this paper do not evaluate such explanations.
 
 \section{Results and Discussion}\label{sec:results}
-No record in the original data violates any rule in Table~\ref{tab:rules} for the three entities studied. Table~\ref{tab:auc} reports AUC and Precision@$k$ on the data with injected anomalies, and Table~\ref{tab:subtle} reports the recall of the top-$k$ set by anomaly type.
+No record in the original data violates any of the evaluated rules. Table~\ref{tab:auc} reports AUC and Precision@$k$ on the data with injected anomalies, and Table~\ref{tab:subtle} reports the recall of the top-$k$ set by anomaly type.
 
 \begin{table}[htbp]
 \caption{AUC and Precision@$k$ (mean $\pm$ std over 10 injections)}
