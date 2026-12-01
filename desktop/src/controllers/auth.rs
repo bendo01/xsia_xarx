@@ -1,18 +1,37 @@
 use crate::controllers::AppController;
+use crate::i18n::{Lang, Msg};
 use crate::models::LoginRequest;
-use crate::services::api;
+use crate::services::api::{ApiClient, ApiError, ErrorKind};
 use gpui::{AppContext, Context, Entity, Task};
+
+#[derive(Debug, Clone)]
+pub enum AuthError {
+    CredentialsRequired,
+    Api(ApiError),
+}
+
+impl AuthError {
+    pub fn text(&self, lang: Lang) -> String {
+        match self {
+            Self::CredentialsRequired => Msg::CredentialsRequired.text(lang).to_owned(),
+            Self::Api(e) if e.kind == ErrorKind::Rejected && e.server_message.is_none() && e.is_unauthorized() => {
+                Msg::InvalidCredentials.text(lang).to_owned()
+            }
+            Self::Api(e) => e.text(lang),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct AuthState {
     pub loading: bool,
-    pub error: Option<String>,
+    pub error: Option<AuthError>,
 }
 
 /// Handles the login flow and reports the outcome to the `AppController`.
 pub struct AuthController {
     pub state: AuthState,
-    app: Entity<AppController>,
+    pub app: Entity<AppController>,
     task: Option<Task<()>>,
 }
 
@@ -31,7 +50,7 @@ impl AuthController {
             return;
         }
         if email.trim().is_empty() || password.is_empty() {
-            self.state.error = Some("Email dan kata sandi wajib diisi".into());
+            self.state.error = Some(AuthError::CredentialsRequired);
             cx.notify();
             return;
         }
@@ -41,12 +60,12 @@ impl AuthController {
         let req = LoginRequest { email, password };
         let app = self.app.clone();
         self.task = Some(cx.spawn(async move |this, cx| {
-            let result = cx.background_spawn(async move { api::login(&req) }).await;
+            let result = cx.background_spawn(async move { ApiClient::new().login(&req) }).await;
             this.update(cx, |this, cx| {
                 this.state.loading = false;
                 match result {
                     Ok(res) => app.update(cx, |app, cx| app.sign_in(res.into(), cx)),
-                    Err(msg) => this.state.error = Some(msg),
+                    Err(error) => this.state.error = Some(AuthError::Api(error)),
                 }
                 cx.notify();
             })

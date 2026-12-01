@@ -1,6 +1,7 @@
 //! Masked single-line input. gpui-ce's text input has no masking, so this is a minimal
 //! one: typing, backspace, and paste (ctrl/cmd+v). No caret movement or selection.
 
+use crate::i18n::{Lang, Msg};
 use gpui::{
     ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
     Render, Window, colors::Colors, div, prelude::*,
@@ -12,17 +13,23 @@ pub struct PasswordField {
     value: String,
     visible: bool,
     focus: FocusHandle,
+    lang: Lang,
 }
 
 impl EventEmitter<Submit> for PasswordField {}
 
 impl PasswordField {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        Self { value: String::new(), visible: false, focus: cx.focus_handle() }
+        Self { value: String::new(), visible: false, focus: cx.focus_handle(), lang: Lang::default() }
     }
 
     pub fn value(&self) -> &str {
         &self.value
+    }
+
+    pub fn set_lang(&mut self, lang: Lang, cx: &mut Context<Self>) {
+        self.lang = lang;
+        cx.notify();
     }
 }
 
@@ -84,7 +91,7 @@ impl Render for PasswordField {
                         cx.notify();
                     }))
                     .child(if empty {
-                        "Kata sandi".to_string()
+                        Msg::Password.text(self.lang).to_string()
                     } else {
                         shown + if focused { "▏" } else { "" }
                     }),
@@ -95,7 +102,7 @@ impl Render for PasswordField {
                     .text_sm()
                     .text_color(colors.disabled)
                     .cursor_pointer()
-                    .child(if self.visible { "Sembunyikan" } else { "Tampilkan" })
+                    .child(if self.visible { Msg::Hide } else { Msg::Show }.text(self.lang))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.visible = !this.visible;
                         cx.notify();

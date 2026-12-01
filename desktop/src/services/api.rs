@@ -1,41 +1,168 @@
-//! Blocking HTTP client for the backend. Call from a background executor, never the UI thread.
+//! The one blocking HTTP client for the backend. Call from a background executor, never the UI thread.
 
 use crate::config::api_base_url;
+use crate::i18n::{Lang, Msg};
 use crate::models::{LoginRequest, LoginResponse};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 use std::time::Duration;
 
-pub fn login(req: &LoginRequest) -> Result<LoginResponse, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .build()
-        .into();
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// The server could not be reached; the detail is the transport error
+    Unreachable(String),
+    /// The body could not be read as the expected type
+    BadResponse(String),
+    /// The server answered with an error status
+    Rejected,
+}
 
-    let mut res = agent
-        .post(format!("{}/login", api_base_url()))
-        .header("Accept", "application/json")
-        .send_json(serde_json::json!({
-            "email": req.email.trim(),
-            "password": req.password,
-        }))
-        .map_err(|e| format!("Gagal terhubung ke server: {e}"))?;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApiError {
+    pub status: Option<u16>,
+    pub kind: ErrorKind,
+    /// The server's own wording, shown as sent
+    pub server_message: Option<String>,
+}
 
-    let status = res.status().as_u16();
-    let body: serde_json::Value = res.body_mut().read_json().unwrap_or_default();
-
-    if !(200..300).contains(&status) {
-        return Err(error_message(&body)
-            .unwrap_or_else(|| "Email atau kata sandi tidak valid".to_string()));
+impl ApiError {
+    pub fn is_unauthorized(&self) -> bool {
+        self.status == Some(401)
     }
-    serde_json::from_value(body).map_err(|e| format!("Respons server tidak valid: {e}"))
+
+    pub fn text(&self, lang: Lang) -> String {
+        if let Some(message) = &self.server_message {
+            return message.clone();
+        }
+        match &self.kind {
+            ErrorKind::Unreachable(detail) => format!("{}: {detail}", Msg::Unreachable.text(lang)),
+            ErrorKind::BadResponse(detail) => format!("{}: {detail}", Msg::BadResponse.text(lang)),
+            ErrorKind::Rejected => {
+                let status = self.status.map_or_else(String::new, |s| format!(" ({s})"));
+                format!("{}{status}", Msg::Rejected.text(lang))
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct ApiClient {
+    agent: ureq::Agent,
+    base: String,
+    token: Option<String>,
+}
+
+impl ApiClient {
+    /// A client that sends no token, for signing in.
+    pub fn new() -> Self {
+        Self::with_base(api_base_url())
+    }
+
+    pub(crate) fn with_base(base: String) -> Self {
+        let agent = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(20)))
+            .http_status_as_error(false)
+            .build()
+            .into();
+        Self { agent, base, token: None }
+    }
+
+    /// The same client, sending `token` as a bearer token.
+    pub fn with_token(mut self, token: impl Into<String>) -> Self {
+        self.token = Some(token.into());
+        self
+    }
+
+    pub fn login(&self, req: &LoginRequest) -> Result<LoginResponse, ApiError> {
+        let body = serde_json::json!({ "email": req.email.trim(), "password": req.password });
+        let res = self
+            .agent
+            .post(format!("{}/login", self.base))
+            .header("Accept", "application/json")
+            .send_json(body);
+        read(res)
+    }
+
+    /// `GET {base}/{path}?{query}` with the token, parsed as `T`.
+    pub fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)]) -> Result<T, ApiError> {
+        let mut req = self.agent.get(format!("{}/{path}", self.base)).header("Accept", "application/json");
+        if let Some(token) = &self.token {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        for (key, value) in query {
+            req = req.query(*key, *value);
+        }
+        read(req.call())
+    }
+
+    /// `POST {base}/{path}` with the token and no body.
+    pub fn post<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
+        let mut req = self.agent.post(format!("{}/{path}", self.base)).header("Accept", "application/json");
+        if let Some(token) = &self.token {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        read(req.send_empty())
+    }
+}
+
+fn read<T: DeserializeOwned>(res: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<T, ApiError> {
+    let mut res = res.map_err(|e| ApiError { status: None, kind: ErrorKind::Unreachable(e.to_string()), server_message: None })?;
+    let status = res.status().as_u16();
+    let body: Value = res.body_mut().read_json().unwrap_or_default();
+    if !(200..300).contains(&status) {
+        return Err(ApiError { status: Some(status), kind: ErrorKind::Rejected, server_message: error_message(&body) });
+    }
+    serde_json::from_value(body).map_err(|e| ApiError { status: Some(status), kind: ErrorKind::BadResponse(e.to_string()), server_message: None })
 }
 
 /// Mirrors the web client: message, brief, error.brief, error.message, error.
-fn error_message(body: &serde_json::Value) -> Option<String> {
-    let pick = |v: &serde_json::Value| v.as_str().map(str::to_string);
+fn error_message(body: &Value) -> Option<String> {
+    let pick = |v: &Value| v.as_str().map(str::to_string);
     pick(&body["message"])
         .or_else(|| pick(&body["brief"]))
         .or_else(|| pick(&body["error"]["brief"]))
         .or_else(|| pick(&body["error"]["message"]))
         .or_else(|| pick(&body["error"]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::stub::serve;
+
+    #[test]
+    fn get_sends_the_token_and_the_query() {
+        let (base, server) = serve(&[("200 OK", r#"{"n":7}"#)]);
+        let value: Value = ApiClient::with_base(base).with_token("tok").get("things", &[("page", "2"), ("q", "a b")]).unwrap();
+        let request = server.join().unwrap()[0].to_lowercase();
+        assert_eq!(value["n"], 7);
+        assert!(request.starts_with("get /api/v1/things?page=2&q=a"), "{request}");
+        assert!(request.contains("authorization: bearer tok"), "{request}");
+    }
+
+    #[test]
+    fn post_sends_the_token() {
+        let (base, server) = serve(&[("200 OK", r#"{}"#)]);
+        ApiClient::with_base(base).with_token("tok").post::<Value>("user/set_current_role/r1").unwrap();
+        let request = server.join().unwrap()[0].to_lowercase();
+        assert!(request.starts_with("post /api/v1/user/set_current_role/r1 "), "{request}");
+        assert!(request.contains("authorization: bearer tok"), "{request}");
+    }
+
+    #[test]
+    fn an_error_status_keeps_the_status_and_the_server_message() {
+        let (base, server) = serve(&[("401 Unauthorized", r#"{"error":{"brief":"Token expired"}}"#)]);
+        let error = ApiClient::with_base(base).get::<Value>("things", &[]).unwrap_err();
+        let request = server.join().unwrap()[0].to_lowercase();
+        assert!(error.is_unauthorized());
+        assert_eq!(error.text(Lang::En), "Token expired");
+        assert!(!request.contains("authorization:"), "{request}");
+    }
+
+    #[test]
+    fn an_error_without_a_message_is_worded_in_the_chosen_language() {
+        let error = ApiError { status: Some(500), kind: ErrorKind::Rejected, server_message: None };
+        assert_eq!(error.text(Lang::Id), "Permintaan ditolak server (500)");
+        assert_eq!(error.text(Lang::En), "The server rejected the request (500)");
+    }
 }

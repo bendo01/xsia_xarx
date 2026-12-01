@@ -1,5 +1,5 @@
 use crate::controllers::{AppController, AuthController, Route};
-use crate::views::{dashboard::DashboardView, login::LoginView};
+use crate::views::{login::LoginView, shell::ShellView};
 use gpui::{AnyView, Context, Entity, Subscription, Window, div, prelude::*};
 
 /// Picks the view that matches `AppController::route`. Screens are rebuilt on navigation,
@@ -28,7 +28,7 @@ impl RootView {
                 let auth = cx.new(|_| AuthController::new(app.clone()));
                 cx.new(|cx| LoginView::new(auth, cx)).into()
             }
-            Route::Dashboard => cx.new(|cx| DashboardView::new(app.clone(), cx)).into(),
+            Route::Main => cx.new(|cx| ShellView::new(app.clone(), cx)).into(),
         }
     }
 

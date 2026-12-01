@@ -1,0 +1,154 @@
+//! Interface text in Indonesian and English. Wording follows `web_app/src/i18n/locales/`.
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Lang {
+    #[default]
+    Id,
+    En,
+}
+
+impl Lang {
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Id => Self::En,
+            Self::En => Self::Id,
+        }
+    }
+
+    /// Label of the button that switches to the other language.
+    pub fn switch_label(self) -> &'static str {
+        match self {
+            Self::Id => "EN",
+            Self::En => "ID",
+        }
+    }
+}
+
+/// One entry per message, so a message cannot exist in only one language.
+macro_rules! messages {
+    ($($name:ident => ($id:literal, $en:literal),)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum Msg { $($name,)* }
+
+        impl Msg {
+            #[cfg(test)]
+            pub const ALL: &'static [Msg] = &[$(Msg::$name,)*];
+
+            pub fn text(self, lang: Lang) -> &'static str {
+                let (id, en) = match self { $(Msg::$name => ($id, $en),)* };
+                match lang {
+                    Lang::Id => id,
+                    Lang::En => en,
+                }
+            }
+        }
+    };
+}
+
+messages! {
+    // sign in
+    SignIn => ("Masuk", "Sign in"),
+    AppSubtitle => ("Sistem Informasi Akademik", "Academic Information System"),
+    Email => ("Email", "Email"),
+    EmailPlaceholder => ("nama@kampus.ac.id", "name@campus.ac.id"),
+    Password => ("Kata sandi", "Password"),
+    Show => ("Tampilkan", "Show"),
+    Hide => ("Sembunyikan", "Hide"),
+    Processing => ("Memproses...", "Processing..."),
+    CredentialsRequired => ("Email dan kata sandi wajib diisi", "Email and password are required"),
+    InvalidCredentials => ("Email atau kata sandi tidak valid", "Invalid email or password"),
+    // errors and states
+    Unreachable => ("Gagal terhubung ke server", "Cannot reach the server"),
+    BadResponse => ("Respons server tidak valid", "Invalid server response"),
+    Rejected => ("Permintaan ditolak server", "The server rejected the request"),
+    Loading => ("Memuat data...", "Loading..."),
+    Retry => ("Coba lagi", "Try again"),
+    NoData => ("Tidak ada data ditemukan", "No data found"),
+    NotAvailableYet => ("Halaman ini belum tersedia di aplikasi desktop.", "This page is not available in the desktop app yet."),
+    // shell
+    SignOut => ("Keluar", "Sign out"),
+    NoRole => ("Tanpa peran", "No role"),
+    // lists
+    Search => ("Cari", "Search"),
+    SearchStudent => ("Cari NIM / nama mahasiswa...", "Search NIM / student name..."),
+    Previous => ("Sebelumnya", "Previous"),
+    Next => ("Berikutnya", "Next"),
+    PageWord => ("Halaman", "Page"),
+    OfWord => ("dari", "of"),
+    TotalWord => ("total", "total"),
+    StudentNumber => ("NIM", "NIM"),
+    Student => ("Mahasiswa", "Student"),
+    StudyProgram => ("Program Studi", "Study Program"),
+    Status => ("Status", "Status"),
+    NoInstitution => ("Institusi untuk peran ini tidak ditemukan.", "No institution was found for this role."),
+    // student panel
+    NoStudent => ("Tidak ada data mahasiswa untuk akun ini.", "There is no student record for this account."),
+    NoActivity => ("Belum ada aktivitas semester.", "No semester activity yet."),
+    Semester => ("Semester", "Semester"),
+    Credits => ("SKS", "Credits"),
+    SemesterGpa => ("IPS", "GPA"),
+    TotalCredits => ("SKS total", "Total credits"),
+    CumulativeGpa => ("IPK", "CGPA"),
+    // menus
+    StudentProfile => ("Dasbor & Profil", "Dashboard & Profile"),
+    AcademicAdvisers => ("Dosen Pembimbing Akademik", "Academic Advisers"),
+    AcademicActivities => ("Aktivitas Akademik", "Academic Activities"),
+    AdmittedStudents => ("Daftar Mahasiswa Diterima", "Admitted Students"),
+    LecturerProfile => ("Profil Dosen", "Lecturer Profile"),
+    TeachingActivities => ("Aktivitas Mengajar & Kelas", "Teaching Activities & Classes"),
+    DepartmentDashboard => ("Dasbor Program Studi", "Department Dashboard"),
+    StudentDirectory => ("Direktori Mahasiswa", "Student Directory"),
+    StudentActivity => ("Aktivitas Mahasiswa", "Student Activity"),
+    LecturerDirectory => ("Direktori Dosen", "Lecturer Directory"),
+    CourseDirectory => ("Direktori Mata Kuliah", "Course Directory"),
+    CurriculumDirectory => ("Direktori Kurikulum", "Curriculum Directory"),
+    ClassCodeDirectory => ("Direktori Kode Kelas", "Class Code Directory"),
+    ActivityDirectory => ("Direktori Aktivitas", "Activity Directory"),
+    TeachDirectory => ("Direktori Kelas Mengajar", "Teaching Class Directory"),
+    GradeDirectory => ("Direktori Skala Nilai", "Grade Scale Directory"),
+    AdviserDirectory => ("Pembimbing Akademik", "Academic Advisers"),
+    FinalAssignment => ("Tugas Akhir", "Final Assignment"),
+    StaffDirectory => ("Direktori Staf", "Staff Directory"),
+    FacultiesDepartments => ("Fakultas & Program Studi", "Faculties & Departments"),
+    RectStudents => ("Peserta Didik", "Students"),
+    RectStudentActivity => ("Aktifitas Peserta Didik", "Student Activity"),
+    RectLecturers => ("Tenaga Pendidik", "Lecturer"),
+    RectCourses => ("Matakuliah", "Course"),
+    RectCurricula => ("Kurikulum", "Curriculum"),
+    RectActivityUnit => ("Unit Kegiatan", "Activity Unit"),
+    RectClassCodeUnit => ("Unit Kode Kelas", "Class Code Unit"),
+    RectTeaching => ("Pengajaran", "Teach Activity"),
+    ProspectiveStudents => ("Calon Mahasiswa", "Prospective Students"),
+    Employees => ("Pegawai", "Employees"),
+    Feeder => ("Feeder", "Feeder"),
+    Staff => ("Staf", "Staff"),
+    GradeUnit => ("Unit Nilai", "Grade Unit"),
+    AdminDashboard => ("Dasbor Administrator", "Administrator Dashboard"),
+    Institution => ("Institusi", "Institution"),
+    Person => ("Orang", "Person"),
+    Location => ("Lokasi", "Location"),
+    Literate => ("Literasi", "Literacy"),
+    Permissions => ("Hak Akses", "Permissions"),
+    Document => ("Dokumen", "Document"),
+    FeederPddikti => ("Feeder (PDDikti)", "Feeder (PDDikti)"),
+    Agent => ("Agen", "Agent"),
+    Preference => ("Preferensi", "Preference"),
+    CandidateDashboard => ("Dasbor Calon Mahasiswa", "Candidate Dashboard"),
+    Dashboard => ("Dasbor", "Dashboard"),
+    ChangePassword => ("Ubah Kata Sandi", "Change Password"),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_message_has_text_in_both_languages() {
+        for &msg in Msg::ALL {
+            for lang in [Lang::Id, Lang::En] {
+                assert!(!msg.text(lang).trim().is_empty(), "{msg:?} {lang:?}");
+            }
+        }
+        assert_eq!((Msg::SignOut.text(Lang::Id), Msg::SignOut.text(Lang::En)), ("Keluar", "Sign out"));
+    }
+}

@@ -1,5 +1,6 @@
 mod config;
 mod controllers;
+mod i18n;
 mod models;
 mod services;
 mod views;
