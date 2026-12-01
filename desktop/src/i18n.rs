@@ -114,6 +114,14 @@ messages! {
     FullName => ("Nama Lengkap", "Full Name"),
     AdmissionPath => ("Jalur Masuk", "Admission Path"),
     RegistrationDate => ("Tanggal Registrasi", "Registration Date"),
+    // documents
+    PrintKrs => ("Cetak KRS", "Print KRS"),
+    PrintKhs => ("Cetak KHS", "Print KHS"),
+    PreparingDocument => ("Menyiapkan dokumen...", "Preparing the document..."),
+    SavedTo => ("Disimpan di", "Saved to"),
+    NotPdf => ("Server tidak mengirim berkas PDF.", "The server did not send a PDF."),
+    DialogFailed => ("Dialog simpan tidak dapat dibuka", "The save dialog could not be opened"),
+    SaveFailed => ("Berkas tidak dapat disimpan", "The file could not be saved"),
     // menus
     StudentProfile => ("Dasbor & Profil", "Dashboard & Profile"),
     AcademicAdvisers => ("Dosen Pembimbing Akademik", "Academic Advisers"),

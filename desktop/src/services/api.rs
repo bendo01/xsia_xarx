@@ -7,6 +7,10 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::time::Duration;
 
+const DOCUMENT_TIMEOUT: Duration = Duration::from_secs(60);
+/// Largest document accepted, in bytes
+const DOCUMENT_LIMIT: u64 = 20 * 1024 * 1024;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorKind {
     /// The server could not be reached; the detail is the transport error
@@ -95,6 +99,27 @@ impl ApiClient {
         read(req.call())
     }
 
+    /// `GET {base}/{path}` with the token, returning the body as it is (for documents).
+    pub fn get_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
+        let mut req = self.agent.get(format!("{}/{path}", self.base));
+        if let Some(token) = &self.token {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        // generating a document takes longer than reading a record
+        let req = req.config().timeout_global(Some(DOCUMENT_TIMEOUT)).build();
+        let mut res = req.call().map_err(unreachable)?;
+        let status = res.status().as_u16();
+        if !(200..300).contains(&status) {
+            let body: Value = res.body_mut().read_json().unwrap_or_default();
+            return Err(rejected(status, &body));
+        }
+        res.body_mut()
+            .with_config()
+            .limit(DOCUMENT_LIMIT)
+            .read_to_vec()
+            .map_err(|e| ApiError { status: Some(status), kind: ErrorKind::BadResponse(e.to_string()), server_message: None })
+    }
+
     /// `POST {base}/{path}` with the token and no body.
     pub fn post<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
         let mut req = self.agent.post(format!("{}/{path}", self.base)).header("Accept", "application/json");
@@ -106,13 +131,21 @@ impl ApiClient {
 }
 
 fn read<T: DeserializeOwned>(res: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<T, ApiError> {
-    let mut res = res.map_err(|e| ApiError { status: None, kind: ErrorKind::Unreachable(e.to_string()), server_message: None })?;
+    let mut res = res.map_err(unreachable)?;
     let status = res.status().as_u16();
     let body: Value = res.body_mut().read_json().unwrap_or_default();
     if !(200..300).contains(&status) {
-        return Err(ApiError { status: Some(status), kind: ErrorKind::Rejected, server_message: error_message(&body) });
+        return Err(rejected(status, &body));
     }
     serde_json::from_value(body).map_err(|e| ApiError { status: Some(status), kind: ErrorKind::BadResponse(e.to_string()), server_message: None })
+}
+
+fn unreachable(error: ureq::Error) -> ApiError {
+    ApiError { status: None, kind: ErrorKind::Unreachable(error.to_string()), server_message: None }
+}
+
+fn rejected(status: u16, body: &Value) -> ApiError {
+    ApiError { status: Some(status), kind: ErrorKind::Rejected, server_message: error_message(body) }
 }
 
 /// Mirrors the web client: message, brief, error.brief, error.message, error.
@@ -138,6 +171,18 @@ mod tests {
         assert_eq!(value["n"], 7);
         assert!(request.starts_with("get /api/v1/things?page=2&q=a"), "{request}");
         assert!(request.contains("authorization: bearer tok"), "{request}");
+    }
+
+    #[test]
+    fn get_bytes_returns_the_body_and_reports_refusals() {
+        let (base, server) = serve(&[("200 OK", "%PDF-1.7 body"), ("403 Forbidden", r#"{"message":"Not yours"}"#)]);
+        let api = ApiClient::with_base(base).with_token("tok");
+        assert_eq!(api.get_bytes("doc/1").unwrap(), b"%PDF-1.7 body");
+        let error = api.get_bytes("doc/2").unwrap_err();
+        let requests = server.join().unwrap();
+        assert!(requests[0].to_lowercase().contains("authorization: bearer tok"), "{}", requests[0]);
+        assert!(requests[0].starts_with("GET /api/v1/doc/1 "), "{}", requests[0]);
+        assert_eq!((error.status, error.server_message.as_deref()), (Some(403), Some("Not yours")));
     }
 
     #[test]

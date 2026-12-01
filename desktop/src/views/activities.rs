@@ -1,5 +1,6 @@
 //! The student's semesters and, for a chosen one, its courses.
 
+use crate::controllers::print::{Document, PrintController, PrintState};
 use crate::controllers::{AppController, student_data};
 use crate::i18n::{Lang, Msg};
 use crate::models::academic::student::{CourseRow, SemesterActivity, total_credits};
@@ -11,7 +12,9 @@ use gpui::{AppContext, Context, Div, Entity, FontWeight, Subscription, Window, c
 struct Detail {
     semester: SemesterActivity,
     courses: Entity<ListScreen<CourseRow>>,
-    _sub: Subscription,
+    /// Dropped with the detail, which cancels a download in progress
+    print: Entity<PrintController>,
+    _subs: [Subscription; 2],
 }
 
 pub struct ActivitiesView {
@@ -100,12 +103,33 @@ impl ActivitiesView {
 
     fn open(&mut self, semester: SemesterActivity, cx: &mut Context<Self>) {
         let app = self.app.clone();
+        let print = cx.new(|_| PrintController::new(app.clone()));
         let courses = cx.new(|cx| ListScreen::new(app, course_layout(), student_data::courses(semester.id.clone()), cx));
         let list = courses.read(cx).list().clone();
         // the summary above the table follows the loaded courses
-        let sub = cx.observe(&list, |_, _, cx| cx.notify());
-        self.detail = Some(Detail { semester, courses, _sub: sub });
+        let subs = [cx.observe(&list, |_, _, cx| cx.notify()), cx.observe(&print, |_, _, cx| cx.notify())];
+        self.detail = Some(Detail { semester, courses, print, _subs: subs });
         cx.notify();
+    }
+
+    /// The two print buttons and, below them, how the last one went.
+    fn documents(detail: &Detail, lang: Lang, colors: &Colors, cx: &mut Context<Self>) -> (Div, Option<Div>) {
+        let state = detail.print.read(cx).state.clone();
+        let idle = !matches!(state, PrintState::Working);
+        let mut buttons = div().flex().gap_2();
+        for (id, document, label) in [("print-krs", Document::StudyPlan, Msg::PrintKrs), ("print-khs", Document::StudyResult, Msg::PrintKhs)] {
+            let (print, activity_id, title) = (detail.print.clone(), detail.semester.id.clone(), detail.semester.title().to_owned());
+            buttons = buttons.child(button(id, label.text(lang), idle, colors).when(idle, |d| {
+                d.on_click(move |_, _, cx| print.update(cx, |p, cx| p.print(document, activity_id.clone(), &title, cx)))
+            }));
+        }
+        let status = match state {
+            PrintState::Idle => None,
+            PrintState::Working => Some(note(Msg::PreparingDocument.text(lang), colors)),
+            PrintState::Saved(path) => Some(note(format!("{} {}", Msg::SavedTo.text(lang), path.display()), colors)),
+            PrintState::Failed(error) => Some(div().text_sm().text_color(gpui::red()).child(error.text(lang))),
+        };
+        (buttons, status)
     }
 
     fn summary(detail: &Detail, lang: Lang, colors: &Colors, cx: &Context<Self>) -> Div {
@@ -143,6 +167,7 @@ impl Render for ActivitiesView {
             return div().size_full().child(self.semesters.clone());
         };
         let summary = Self::summary(detail, lang, &colors, cx);
+        let (buttons, status) = Self::documents(detail, lang, &colors, cx);
         let (title, courses) = (detail.semester.title().to_owned(), detail.courses.clone());
         let back = button("back-to-activities", Msg::BackToActivities.text(lang), true, &colors).on_click(cx.listener(|this, _, _, cx| {
             this.detail = None;
@@ -154,7 +179,16 @@ impl Render for ActivitiesView {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().flex().items_center().gap_3().child(back).child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(back)
+                    .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .child(buttons),
+            )
+            .children(status)
             .child(summary)
             .child(div().flex_1().min_h_0().child(courses))
     }
