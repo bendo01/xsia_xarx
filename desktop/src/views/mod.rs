@@ -1,4 +1,5 @@
 pub mod activities;
+pub mod enrollment;
 pub mod list_screen;
 pub mod login;
 pub mod password_field;

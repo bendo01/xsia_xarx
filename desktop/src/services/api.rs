@@ -120,6 +120,24 @@ impl ApiClient {
             .map_err(|e| ApiError { status: Some(status), kind: ErrorKind::BadResponse(e.to_string()), server_message: None })
     }
 
+    /// `POST {base}/{path}` with the token and a JSON body.
+    pub fn post_json<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, ApiError> {
+        let mut req = self.agent.post(format!("{}/{path}", self.base)).header("Accept", "application/json");
+        if let Some(token) = &self.token {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        read(req.send_json(body))
+    }
+
+    /// `DELETE {base}/{path}` with the token.
+    pub fn delete<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
+        let mut req = self.agent.delete(format!("{}/{path}", self.base)).header("Accept", "application/json");
+        if let Some(token) = &self.token {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        read(req.call())
+    }
+
     /// `POST {base}/{path}` with the token and no body.
     pub fn post<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
         let mut req = self.agent.post(format!("{}/{path}", self.base)).header("Accept", "application/json");
@@ -183,6 +201,20 @@ mod tests {
         assert!(requests[0].to_lowercase().contains("authorization: bearer tok"), "{}", requests[0]);
         assert!(requests[0].starts_with("GET /api/v1/doc/1 "), "{}", requests[0]);
         assert_eq!((error.status, error.server_message.as_deref()), (Some(403), Some("Not yours")));
+    }
+
+    #[test]
+    fn post_json_and_delete_send_the_token_and_the_method() {
+        let (base, server) = serve(&[("200 OK", "{}"), ("409 Conflict", r#"{"error":{"brief":"Class is full"}}"#)]);
+        let api = ApiClient::with_base(base).with_token("tok");
+        api.post_json::<Value>("things", &serde_json::json!({ "a": 1 })).unwrap();
+        let error = api.delete::<Value>("things/7").unwrap_err();
+        let requests = server.join().unwrap();
+        assert!(requests[0].starts_with("POST /api/v1/things "), "{}", requests[0]);
+        assert!(requests[0].to_lowercase().contains("content-type: application/json"), "{}", requests[0]);
+        assert!(requests[1].starts_with("DELETE /api/v1/things/7 "), "{}", requests[1]);
+        assert!(requests.iter().all(|r| r.to_lowercase().contains("authorization: bearer tok")));
+        assert_eq!(error.server_message.as_deref(), Some("Class is full"));
     }
 
     #[test]

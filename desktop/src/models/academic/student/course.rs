@@ -37,6 +37,9 @@ pub struct LecturerRef {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CourseRow {
+    /// The row on the study plan; needed to drop the course
+    #[serde(default)]
+    pub id: String,
     #[serde(default)]
     pub activity_id: String,
     #[serde(default)]

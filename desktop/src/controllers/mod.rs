@@ -1,5 +1,6 @@
 pub mod app;
 pub mod auth;
+pub mod enrollment;
 pub mod list;
 pub mod print;
 pub mod rectorat;

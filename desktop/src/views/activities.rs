@@ -4,6 +4,7 @@ use crate::controllers::print::{Document, PrintController, PrintState};
 use crate::controllers::{AppController, student_data};
 use crate::i18n::{Lang, Msg};
 use crate::models::academic::student::{CourseRow, SemesterActivity, total_credits};
+use crate::views::enrollment::EnrollmentView;
 use crate::views::list_screen::{ListLayout, ListScreen, Opened};
 use crate::views::screens::{column, dash, who};
 use crate::views::widgets::{button, note};
@@ -14,6 +15,8 @@ struct Detail {
     courses: Entity<ListScreen<CourseRow>>,
     /// Dropped with the detail, which cancels a download in progress
     print: Entity<PrintController>,
+    /// Open while courses are being added or dropped
+    enrollment: Option<Entity<EnrollmentView>>,
     _subs: [Subscription; 2],
 }
 
@@ -108,8 +111,29 @@ impl ActivitiesView {
         let list = courses.read(cx).list().clone();
         // the summary above the table follows the loaded courses
         let subs = [cx.observe(&list, |_, _, cx| cx.notify()), cx.observe(&print, |_, _, cx| cx.notify())];
-        self.detail = Some(Detail { semester, courses, print, _subs: subs });
+        self.detail = Some(Detail { semester, courses, print, enrollment: None, _subs: subs });
         cx.notify();
+    }
+
+    fn start_enrollment(&mut self, cx: &mut Context<Self>) {
+        let app = self.app.clone();
+        if let Some(detail) = &mut self.detail {
+            let activity_id = detail.semester.id.clone();
+            detail.enrollment = Some(cx.new(|cx| EnrollmentView::new(app, activity_id, cx)));
+            cx.notify();
+        }
+    }
+
+    /// Back to the semester: its courses and the semester list may have changed.
+    fn end_enrollment(&mut self, cx: &mut Context<Self>) {
+        if let Some(detail) = &mut self.detail {
+            detail.enrollment = None;
+            let courses = detail.courses.read(cx).list().clone();
+            let semesters = self.semesters.read(cx).list().clone();
+            courses.update(cx, |l, cx| l.reload(cx));
+            semesters.update(cx, |l, cx| l.reload(cx));
+            cx.notify();
+        }
     }
 
     /// The two print buttons and, below them, how the last one went.
@@ -166,6 +190,22 @@ impl Render for ActivitiesView {
         let Some(detail) = &self.detail else {
             return div().size_full().child(self.semesters.clone());
         };
+        if let Some(enrollment) = &detail.enrollment {
+            let title = format!("{} · {}", Msg::AddCourses.text(lang), detail.semester.title());
+            let enrollment = enrollment.clone();
+            let back = button("back-to-semester", Msg::BackToSemester.text(lang), true, &colors)
+                .on_click(cx.listener(|this, _, _, cx| this.end_enrollment(cx)));
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(div().flex().items_center().gap_3().child(back).child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title)))
+                .child(div().flex_1().min_h_0().child(enrollment));
+        }
+        let can_enroll = !detail.semester.is_lock.unwrap_or(false);
+        let add = button("add-courses", Msg::AddCourses.text(lang), can_enroll, &colors)
+            .when(can_enroll, |d| d.on_click(cx.listener(|this, _, _, cx| this.start_enrollment(cx))));
         let summary = Self::summary(detail, lang, &colors, cx);
         let (buttons, status) = Self::documents(detail, lang, &colors, cx);
         let (title, courses) = (detail.semester.title().to_owned(), detail.courses.clone());
@@ -186,6 +226,7 @@ impl Render for ActivitiesView {
                     .gap_3()
                     .child(back)
                     .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .child(add)
                     .child(buttons),
             )
             .children(status)

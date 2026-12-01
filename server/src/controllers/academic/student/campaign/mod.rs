@@ -31,6 +31,11 @@ pub fn router() -> Router {
                     Router::with_path("options")
                         .post_named("academic.student.campaign.detail_activities.option_select", detail_activities::option_select),
                 )
+                // Same permission as adding a course, so no permission data has to change
+                .push(
+                    Router::with_path("offerings/{activity_id}")
+                        .get_named("academic.student.campaign.detail_activities.store", detail_activities::offerings),
+                )
                 .push(
                     Router::with_path("{id}")
                         .get_named("academic.student.campaign.detail_activities.show", detail_activities::show)

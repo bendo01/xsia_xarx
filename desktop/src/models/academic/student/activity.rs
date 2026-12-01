@@ -9,7 +9,6 @@ pub struct AcademicYear {
 /// One semester of a student, from the server's `StudentActivityResponse`.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SemesterActivity {
-    #[allow(dead_code)]
     pub id: String,
     #[serde(default)]
     pub name: Option<String>,
@@ -29,6 +28,9 @@ pub struct SemesterActivity {
     pub academic_year_name: Option<String>,
     #[serde(default)]
     pub status_name: Option<String>,
+    /// A locked semester takes no changes
+    #[serde(default)]
+    pub is_lock: Option<bool>,
 }
 
 impl SemesterActivity {

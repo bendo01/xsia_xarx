@@ -47,6 +47,34 @@ pub struct DetailActivityResponse {
     pub teach_lecturers: Option<Vec<TeachLecturerResponse>>,
 }
 
+/// One class the student could take in a semester
+#[derive(Serialize, Deserialize, ToSchema, Debug, Clone)]
+pub struct OfferingResponse {
+    pub teach_id: Uuid,
+    pub course_id: Uuid,
+    pub course_code: String,
+    pub course_name: String,
+    pub credits: f64,
+    pub class_name: Option<String>,
+    /// "code - name" of each lecturer
+    pub lecturers: Vec<String>,
+    /// "HH:MM-HH:MM · room" of each meeting
+    pub schedules: Vec<String>,
+    pub enrolled_count: u64,
+    pub max_member: Option<i32>,
+    /// Why it cannot be taken now (`LOCKED`, `FULL`, ...), or `None`
+    pub block: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema, Debug, Clone)]
+pub struct OfferingsResponse {
+    pub activity_id: Uuid,
+    pub locked: bool,
+    pub max_credits: f64,
+    pub credits_taken: f64,
+    pub offerings: Vec<OfferingResponse>,
+}
+
 #[derive(Serialize, Deserialize, ToSchema, Debug, Clone, Validate)]
 pub struct CreateDetailActivityRequest {
     pub mark: Option<f64>,

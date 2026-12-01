@@ -21,6 +21,8 @@ use crate::models::academic::student::campaign::detail_activities as entity_mod;
 use crate::middleware::auth::auth_user_id;
 use crate::services::auth::data_scope::DataScope;
 use crate::services::class_lock::ensure_teach_open;
+use crate::services::enrollment::{self, Candidate, Taken};
+use crate::dtos::academic::student::campaign::detail_activities::{OfferingResponse, OfferingsResponse};
 use crate::controllers::realtime::publish_event;
 use crate::models::academic::campaign::transaction::teaches as teach_mod;
 use crate::models::academic::student::campaign::student_activities as activity_mod;
@@ -490,7 +492,7 @@ pub async fn store(
         })?;
         let scope = DataScope::resolve(db, depot).await?;
 
-        let payload: CreateDetailActivityRequest = req.parse_json().await.map_err(|e| {
+        let mut payload: CreateDetailActivityRequest = req.parse_json().await.map_err(|e| {
             StatusError::bad_request().brief(format!("Invalid JSON payload: {}", e))
         })?;
 
@@ -501,28 +503,6 @@ pub async fn store(
         let payload_activity_id = payload.activity_id;
         let payload_course_id = payload.course_id;
         let payload_teach_id = payload.teach_id;
-        let payload_credit = payload.credit;
-
-        let active_model = entity_mod::ActiveModel {
-            id: Set(new_id),
-        mark: Set(payload.mark),
-        credit: Set(payload.credit),
-        grade_id: Set(payload.grade_id),
-        course_id: Set(payload.course_id),
-        activity_id: Set(payload.activity_id),
-        teach_id: Set(payload.teach_id),
-        is_lock: Set(payload.is_lock),
-        created_at: Set(Some(now)),
-        updated_at: Set(Some(now)),
-        deleted_at: Set(None),
-        sync_at: Set(None),
-        created_by: Set(auth_user_id(depot)),
-        updated_by: Set(auth_user_id(depot)),
-        feeder_id: Set(payload.feeder_id),
-        name: Set(payload.name),
-        feeder_grade_id: Set(payload.feeder_grade_id),
-        curiculum_detail_sequence: Set(payload.curiculum_detail_sequence),
-    };
 
         let txn = db.begin().await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
@@ -538,6 +518,20 @@ pub async fn store(
         }
         // A class the study program has locked takes no more students.
         ensure_teach_open(&txn, &scope, payload_teach_id).await?;
+
+        // A student only picks an offered class of the course; everything else is set by the server.
+        if matches!(scope, DataScope::Student(_)) {
+            scope.ensure_visible::<activity_mod::Entity, _>(&txn, activity.id).await?;
+            let offered = enrollment::offered_classes(&txn, &activity)
+                .await
+                .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
+            let (_, course) = offered
+                .into_iter()
+                .find(|(class, course)| Some(class.id) == payload_teach_id && course.id == payload_course_id)
+                .ok_or_else(|| StatusError::conflict().brief("Class is not offered for this semester"))?;
+            payload = enrollment::student_request(payload, &course.name, course.total_credit);
+        }
+        let payload_credit = payload.credit;
 
         let duplicate = entity_mod::Entity::find()
             .filter(entity_mod::Column::ActivityId.eq(payload_activity_id))
@@ -579,6 +573,27 @@ pub async fn store(
             }
         }
 
+        let active_model = entity_mod::ActiveModel {
+            id: Set(new_id),
+        mark: Set(payload.mark),
+        credit: Set(payload.credit),
+        grade_id: Set(payload.grade_id),
+        course_id: Set(payload.course_id),
+        activity_id: Set(payload.activity_id),
+        teach_id: Set(payload.teach_id),
+        is_lock: Set(payload.is_lock),
+        created_at: Set(Some(now)),
+        updated_at: Set(Some(now)),
+        deleted_at: Set(None),
+        sync_at: Set(None),
+        created_by: Set(auth_user_id(depot)),
+        updated_by: Set(auth_user_id(depot)),
+        feeder_id: Set(payload.feeder_id),
+        name: Set(payload.name),
+        feeder_grade_id: Set(payload.feeder_grade_id),
+        curiculum_detail_sequence: Set(payload.curiculum_detail_sequence),
+    };
+
         let item = active_model.insert(&txn).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
         scope.ensure_visible::<entity_mod::Entity, _>(&txn, item.id).await?;
         txn.commit().await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
@@ -607,6 +622,10 @@ pub async fn update(
             StatusError::internal_server_error().brief("Database connection missing")
         })?;
         let scope = DataScope::resolve(db, depot).await?;
+        // Marks and grades live on this row: students may add or drop a course, never edit one.
+        if matches!(scope, DataScope::Student(_)) {
+            return Err(StatusError::forbidden().brief("Students cannot edit a course record"));
+        }
 
         let id_str = req.param::<String>("id").ok_or_else(|| StatusError::bad_request().brief("Missing parameter id"))?;
         let id = Uuid::parse_str(&id_str).map_err(|_| StatusError::bad_request().brief("Invalid UUID format"))?;
@@ -710,6 +729,18 @@ pub async fn delete(
         // Dropping a course from a locked class is refused too.
         ensure_teach_open(db, &scope, existing.teach_id).await?;
 
+        // A student cannot change a semester that has been locked.
+        if matches!(scope, DataScope::Student(_)) {
+            let open = activity_mod::Entity::find_by_id(existing.activity_id)
+                .one(db)
+                .await
+                .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+                .is_some_and(|a| !a.is_lock.unwrap_or(false));
+            if !open {
+                return Err(StatusError::conflict().brief("Activity is locked"));
+            }
+        }
+
         let now = Utc::now().naive_utc();
         let (ex_teach_id, ex_activity_id, ex_id) = (existing.teach_id, existing.activity_id, existing.id);
         let mut active_model = existing.into_active_model();
@@ -775,6 +806,154 @@ pub async fn option_select(
         .collect();
 
     Ok(Json(data))
+}
+
+/// The classes a student may take in the semester `activity_id` (a `student_activities` id), with
+/// the reason when one cannot be taken. `store` enforces the same rules.
+#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500))]
+pub async fn offerings(req: &mut Request, depot: &mut Depot) -> Result<Json<OfferingsResponse>, StatusError> {
+    let db = depot.get_typed::<DatabaseConnection>().map_err(|_| {
+        StatusError::internal_server_error().brief("Database connection missing")
+    })?;
+    let scope = DataScope::resolve(db, depot).await?;
+    let id = req
+        .param::<String>("activity_id")
+        .and_then(|id| Uuid::parse_str(&id).ok())
+        .ok_or_else(|| StatusError::bad_request().brief("Invalid UUID format"))?;
+    let internal = |e: sea_orm::DbErr| StatusError::internal_server_error().brief(e.to_string());
+
+    if !scope.is_visible::<activity_mod::Entity, _>(db, id).await? {
+        return Err(StatusError::not_found().brief("StudentActivity not found"));
+    }
+    let activity = activity_mod::Entity::find_by_id(id)
+        .filter(activity_mod::Column::DeletedAt.is_null())
+        .one(db)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| StatusError::not_found().brief("StudentActivity not found"))?;
+    let locked = activity.is_lock.unwrap_or(false);
+
+    let taken: Vec<Taken> = entity_mod::Entity::find()
+        .filter(entity_mod::Column::ActivityId.eq(activity.id))
+        .filter(entity_mod::Column::DeletedAt.is_null())
+        .all(db)
+        .await
+        .map_err(internal)?
+        .into_iter()
+        .map(|d| Taken { teach_id: d.teach_id, course_id: d.course_id, credit: d.credit.unwrap_or(0.0) })
+        .collect();
+
+    let classes = enrollment::offered_classes(db, &activity).await.map_err(internal)?;
+    let teach_ids: Vec<Uuid> = classes.iter().map(|(c, _)| c.id).collect();
+    let details = class_details(db, &teach_ids, classes.iter().map(|(c, _)| c.class_code_id).collect()).await.map_err(internal)?;
+
+    let mut rows = Vec::with_capacity(classes.len());
+    for (class, course) in classes {
+        let seats_taken = enrolled_count(db, class.id).await?;
+        let candidate = Candidate {
+            semester_locked: locked,
+            class_locked: class.is_lock.unwrap_or(false),
+            teach_id: class.id,
+            course_id: course.id,
+            credit: course.total_credit,
+            seats_taken,
+            max_member: class.max_member,
+        };
+        rows.push(OfferingResponse {
+            teach_id: class.id,
+            course_id: course.id,
+            course_code: course.code,
+            course_name: course.name,
+            credits: course.total_credit,
+            class_name: details.class_names.get(&class.class_code_id).cloned(),
+            lecturers: details.lecturers.get(&class.id).cloned().unwrap_or_default(),
+            schedules: details.schedules.get(&class.id).cloned().unwrap_or_default(),
+            enrolled_count: seats_taken,
+            max_member: class.max_member,
+            block: enrollment::blocker(&candidate, &taken, MAX_ACTIVITY_CREDITS).map(|b| b.code().to_owned()),
+        });
+    }
+    rows.sort_by(|a, b| (&a.course_code, &a.class_name, a.teach_id).cmp(&(&b.course_code, &b.class_name, b.teach_id)));
+
+    Ok(Json(OfferingsResponse {
+        activity_id: activity.id,
+        locked,
+        max_credits: MAX_ACTIVITY_CREDITS,
+        credits_taken: taken.iter().map(|t| t.credit).sum(),
+        offerings: rows,
+    }))
+}
+
+/// Names shown next to each offered class, keyed by class code id or teach id
+struct ClassDetails {
+    class_names: HashMap<Uuid, String>,
+    lecturers: HashMap<Uuid, Vec<String>>,
+    schedules: HashMap<Uuid, Vec<String>>,
+}
+
+async fn class_details<C: ConnectionTrait>(db: &C, teach_ids: &[Uuid], class_code_ids: Vec<Uuid>) -> Result<ClassDetails, sea_orm::DbErr> {
+    use crate::models::academic::campaign::transaction::{class_codes, schedules, teach_lecturers};
+    use crate::models::academic::lecturer::master::lecturers;
+    use crate::models::building::master::rooms;
+
+    let class_names = class_codes::Entity::find()
+        .filter(class_codes::Column::Id.is_in(class_code_ids))
+        .filter(class_codes::Column::DeletedAt.is_null())
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|c| (c.id, c.alphabet_code.filter(|a| !a.trim().is_empty()).unwrap_or(c.name)))
+        .collect();
+
+    let assigned = teach_lecturers::Entity::find()
+        .filter(teach_lecturers::Column::TeachId.is_in(teach_ids.iter().copied()))
+        .filter(teach_lecturers::Column::DeletedAt.is_null())
+        .all(db)
+        .await?;
+    let people: HashMap<Uuid, String> = lecturers::Entity::find()
+        .filter(lecturers::Column::Id.is_in(assigned.iter().map(|a| a.lecturer_id)))
+        .filter(lecturers::Column::DeletedAt.is_null())
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|l| {
+            let label = match l.name {
+                Some(name) => format!("{} - {name}", l.code),
+                None => l.code,
+            };
+            (l.id, label)
+        })
+        .collect();
+    let mut lecturers_of: HashMap<Uuid, Vec<String>> = HashMap::new();
+    for a in assigned {
+        if let Some(person) = people.get(&a.lecturer_id) {
+            lecturers_of.entry(a.teach_id).or_default().push(person.clone());
+        }
+    }
+
+    let meetings = schedules::Entity::find()
+        .filter(schedules::Column::TeachId.is_in(teach_ids.iter().copied()))
+        .filter(schedules::Column::DeletedAt.is_null())
+        .all(db)
+        .await?;
+    let room_names: HashMap<Uuid, String> = rooms::Entity::find()
+        .filter(rooms::Column::Id.is_in(meetings.iter().map(|m| m.room_id)))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|r| (r.id, r.name))
+        .collect();
+    let mut schedules_of: HashMap<Uuid, Vec<String>> = HashMap::new();
+    for m in meetings {
+        let time = format!("{}-{}", m.start_hour.format("%H:%M"), m.end_hour.format("%H:%M"));
+        let label = match room_names.get(&m.room_id) {
+            Some(room) => format!("{time} · {room}"),
+            None => time,
+        };
+        schedules_of.entry(m.teach_id).or_default().push(label);
+    }
+
+    Ok(ClassDetails { class_names, lecturers: lecturers_of, schedules: schedules_of })
 }
 
 /// Does this update change what the row records (marks, grade, credit, course, class, names), as
