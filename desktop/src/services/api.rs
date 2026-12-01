@@ -1,8 +1,8 @@
 //! The one blocking HTTP client for the backend. Call from a background executor, never the UI thread.
 
 use crate::config::api_base_url;
-use crate::i18n::{Lang, Msg};
-use crate::models::{LoginRequest, LoginResponse};
+use crate::library::i18n::{Lang, Msg};
+use crate::dtos::auth::{LoginRequest, LoginResponse};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::time::Duration;
@@ -54,6 +54,12 @@ pub struct ApiClient {
     agent: ureq::Agent,
     base: String,
     token: Option<String>,
+}
+
+impl Default for ApiClient {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ApiClient {
@@ -179,7 +185,7 @@ fn error_message(body: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::stub::serve;
+    use crate::library::stub::serve;
 
     #[test]
     fn get_sends_the_token_and_the_query() {

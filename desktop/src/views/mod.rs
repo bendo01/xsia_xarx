@@ -1,13 +1,8 @@
-pub mod activities;
-pub mod enrollment;
-pub mod list_screen;
-pub mod login;
-pub mod password_field;
-pub mod root;
-pub mod screens;
-pub mod shell;
-pub mod student_panel;
-pub mod table;
-pub mod widgets;
+//! Screens, on the same domain paths as the controllers they show.
 
-pub use root::RootView;
+pub mod academic;
+pub mod auth;
+pub mod components;
+pub mod layout;
+
+pub use layout::root::RootView;

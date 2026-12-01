@@ -45,7 +45,7 @@ fn usable_id(id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::stub::serve;
+    use crate::library::stub::serve;
 
     #[test]
     fn follows_staff_to_unit_to_institution() {

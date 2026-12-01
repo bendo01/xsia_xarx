@@ -1,8 +1,8 @@
 //! Paged, searchable, read-only lists. One controller serves every such screen.
 
 use crate::controllers::AppController;
-use crate::i18n::{Lang, Msg};
-use crate::models::common::Page;
+use crate::library::i18n::{Lang, Msg};
+use crate::dtos::common::Page;
 use crate::services::api::{ApiClient, ApiError};
 use gpui::{AppContext, Context, Entity, Task};
 use std::sync::Arc;

@@ -1,5 +1,5 @@
-use super::{Role, RoleKey};
-use super::user::{LoginResponse, User};
+use super::RoleKey;
+use crate::dtos::auth::{LoginResponse, Role, User};
 use std::fmt;
 
 /// The authenticated session. Kept in memory only for now.

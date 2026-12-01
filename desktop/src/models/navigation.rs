@@ -1,7 +1,7 @@
 //! Which screens each role sees, mirroring `web_app/src/lib/menu.ts`.
 
 use super::auth::RoleKey;
-use crate::i18n::Msg;
+use crate::library::i18n::Msg;
 
 macro_rules! screens {
     ($($screen:ident => $label:ident,)*) => {

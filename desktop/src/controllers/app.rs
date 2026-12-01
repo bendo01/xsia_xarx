@@ -1,6 +1,7 @@
-use crate::i18n::Lang;
-use crate::models::Session;
-use crate::models::auth::{RoleKey, User};
+use crate::library::i18n::Lang;
+use crate::models::auth::Session;
+use crate::dtos::auth::User;
+use crate::models::auth::RoleKey;
 use crate::models::navigation::{Screen, menu};
 use crate::services::api::{ApiClient, ApiError};
 use gpui::{AppContext, Context, Task};
@@ -25,6 +26,12 @@ pub struct AppController {
     pub switching_role: bool,
     pub role_error: Option<ApiError>,
     task: Option<Task<()>>,
+}
+
+impl Default for AppController {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AppController {

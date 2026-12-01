@@ -1,13 +1,6 @@
-mod config;
-mod controllers;
-mod i18n;
-mod models;
-mod services;
-mod views;
-
 use gpui::{App, AppContext, Bounds, QuitMode, WindowBounds, WindowOptions, px, size};
 use gpui_ce_elements::editable_text::actions::{DEFAULT_INPUT_CONTEXT, default_bindings};
-use views::RootView;
+use desktop::views::RootView;
 
 fn main() {
     gpui_platform::application()
