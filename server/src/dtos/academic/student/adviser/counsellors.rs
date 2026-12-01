@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use salvo::oapi::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
-use chrono::NaiveDateTime;
+use chrono::{NaiveDate, NaiveDateTime};
 
 
 #[derive(Serialize, Deserialize, ToSchema, Debug, Clone, Default)]
@@ -23,6 +23,11 @@ pub struct CounsellorResponse {
     pub sync_at: Option<NaiveDateTime>,
     pub created_by: Option<Uuid>,
     pub updated_by: Option<Uuid>,
+    /// Filled from the referenced lecturer and decree; `None` when the record is missing
+    pub lecturer_name: Option<String>,
+    pub lecturer_nidn: Option<String>,
+    pub decree_number: Option<String>,
+    pub decree_date: Option<NaiveDate>,
 }
 
 #[derive(Serialize, Deserialize, ToSchema, Debug, Clone, Validate)]

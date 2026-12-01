@@ -11,6 +11,14 @@ pub struct Page<T> {
     pub total_pages: u64,
 }
 
+impl<T> Page<T> {
+    /// A complete list that did not come from a paginated endpoint, or an empty one.
+    pub fn single(data: Vec<T>) -> Self {
+        let total = data.len() as u64;
+        Self { data, total, page: 1, page_size: total, total_pages: 1 }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

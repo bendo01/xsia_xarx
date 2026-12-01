@@ -1,16 +1,26 @@
-use gpui::{Div, FontWeight, SharedString, colors::Colors, div, prelude::*, px};
+use gpui::{AnyElement, Div, FontWeight, SharedString, colors::Colors, div, prelude::*, px};
 
 /// A column title and its width; `None` takes the remaining space.
 pub type Column = (SharedString, Option<f32>);
 
+/// Width of the column that holds a row's button
+const ACTION_WIDTH: f32 = 90.;
+
 /// A header and rows with aligned columns.
 pub fn table(columns: &[Column], rows: Vec<Vec<String>>, colors: &Colors) -> Div {
+    table_with_actions(columns, rows.into_iter().map(|cells| (cells, None)).collect(), colors)
+}
+
+/// Like [`table`], with an optional button at the end of each row.
+pub fn table_with_actions(columns: &[Column], rows: Vec<(Vec<String>, Option<AnyElement>)>, colors: &Colors) -> Div {
+    let has_actions = rows.iter().any(|(_, action)| action.is_some());
     let header = columns.iter().map(|(title, _)| title.to_string()).collect();
+    let slot = |action: Option<AnyElement>| div().w(px(ACTION_WIDTH)).flex_none().children(action);
     div()
         .flex()
         .flex_col()
-        .child(row(columns, header, colors).font_weight(FontWeight::SEMIBOLD))
-        .children(rows.into_iter().map(|cells| row(columns, cells, colors)))
+        .child(row(columns, header, colors).font_weight(FontWeight::SEMIBOLD).when(has_actions, |d| d.child(slot(None))))
+        .children(rows.into_iter().map(|(cells, action)| row(columns, cells, colors).when(has_actions, |d| d.child(slot(action)))))
 }
 
 fn row(columns: &[Column], cells: Vec<String>, colors: &Colors) -> Div {

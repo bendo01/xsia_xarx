@@ -3,6 +3,7 @@ pub mod auth;
 pub mod list;
 pub mod rectorat;
 pub mod student;
+pub mod student_data;
 
 pub use app::{AppController, Route};
 pub use auth::AuthController;

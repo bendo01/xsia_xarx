@@ -3,14 +3,15 @@
 use crate::controllers::{AppController, StudentController};
 use crate::i18n::Msg;
 use crate::models::navigation::{Screen, menu};
-use crate::views::student_list::StudentListView;
+use crate::views::activities::ActivitiesView;
+use crate::views::screens;
 use crate::views::student_panel::student_panel;
 use crate::views::widgets::{button, note};
-use gpui::{AppContext, Context, Entity, FontWeight, Subscription, Window, anchored, colors::Colors, deferred, div, prelude::*, px};
+use gpui::{AnyView, AppContext, Context, Entity, FontWeight, Subscription, Window, anchored, colors::Colors, deferred, div, prelude::*, px};
 
 enum Content {
     Student(Entity<StudentController>),
-    RectoratStudents(Entity<StudentListView>),
+    View(AnyView),
     Placeholder,
 }
 
@@ -48,7 +49,10 @@ impl ShellView {
                 student.update(cx, |s, cx| s.load(cx));
                 (Content::Student(student), Some(sub))
             }
-            Screen::RectStudents => (Content::RectoratStudents(cx.new(|cx| StudentListView::new(app.clone(), cx))), None),
+            Screen::StudentActivities => (Content::View(cx.new(|cx| ActivitiesView::new(app.clone(), cx)).into()), None),
+            Screen::StudentAdvisers => (Content::View(screens::advisers(app, cx)), None),
+            Screen::StudentDirectory => (Content::View(screens::admitted_students(app, cx)), None),
+            Screen::RectStudents => (Content::View(screens::rectorat_students(app, cx)), None),
             _ => (Content::Placeholder, None),
         }
     }
@@ -187,7 +191,7 @@ impl Render for ShellView {
 
         let content = match &self.content {
             Content::Student(controller) => student_panel(controller, lang, &colors, cx).into_any_element(),
-            Content::RectoratStudents(view) => view.clone().into_any_element(),
+            Content::View(view) => view.clone().into_any_element(),
             Content::Placeholder => note(Msg::NotAvailableYet.text(lang), &colors).into_any_element(),
         };
 

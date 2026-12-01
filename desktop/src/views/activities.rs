@@ -1,0 +1,161 @@
+//! The student's semesters and, for a chosen one, its courses.
+
+use crate::controllers::{AppController, student_data};
+use crate::i18n::{Lang, Msg};
+use crate::models::academic::student::{CourseRow, SemesterActivity, total_credits};
+use crate::views::list_screen::{ListLayout, ListScreen, Opened};
+use crate::views::screens::{column, dash, who};
+use crate::views::widgets::{button, note};
+use gpui::{AppContext, Context, Div, Entity, FontWeight, Subscription, Window, colors::Colors, div, prelude::*};
+
+struct Detail {
+    semester: SemesterActivity,
+    courses: Entity<ListScreen<CourseRow>>,
+    _sub: Subscription,
+}
+
+pub struct ActivitiesView {
+    app: Entity<AppController>,
+    /// Kept while a detail is open, so going back returns to the same page
+    semesters: Entity<ListScreen<SemesterActivity>>,
+    detail: Option<Detail>,
+    _subs: [Subscription; 2],
+}
+
+fn credits(value: Option<f64>) -> String {
+    value.map_or_else(|| "-".to_owned(), |v| format!("{v:.0}"))
+}
+
+fn semester_layout() -> ListLayout<SemesterActivity> {
+    ListLayout {
+        columns: |lang| {
+            vec![
+                column(Msg::Semester, lang, None),
+                column(Msg::Status, lang, Some(150.)),
+                column(Msg::Credits, lang, Some(70.)),
+                column(Msg::SemesterGpa, lang, Some(70.)),
+                column(Msg::CumulativeGpa, lang, Some(70.)),
+            ]
+        },
+        cells: |_, a, _| {
+            vec![
+                a.title().to_owned(),
+                dash(a.status_name.as_ref()),
+                credits(a.total_credit),
+                format!("{:.2}", a.cumulative_index),
+                format!("{:.2}", a.grand_cumulative_index),
+            ]
+        },
+        search: None,
+        open: Some(Msg::Detail),
+        empty: Msg::NoActivity,
+    }
+}
+
+fn course_layout() -> ListLayout<CourseRow> {
+    ListLayout {
+        columns: |lang| {
+            vec![
+                column(Msg::Number, lang, Some(36.)),
+                column(Msg::CourseCode, lang, Some(100.)),
+                column(Msg::CourseTitle, lang, None),
+                column(Msg::Credits, lang, Some(50.)),
+                column(Msg::Lecturer, lang, Some(220.)),
+                column(Msg::Mark, lang, Some(90.)),
+                column(Msg::Grade, lang, Some(80.)),
+                column(Msg::Point, lang, Some(60.)),
+                column(Msg::LockStatus, lang, Some(90.)),
+            ]
+        },
+        cells: |i, c, lang| {
+            let lecturers = c.lecturers();
+            vec![
+                (i + 1).to_string(),
+                c.code().to_owned(),
+                c.title().to_owned(),
+                format!("{:.0}", c.credits()),
+                if lecturers.is_empty() { "-".to_owned() } else { lecturers.join("\n") },
+                c.mark.map_or_else(|| "-".to_owned(), |m| format!("{m:.1}")),
+                c.grade_letter().to_owned(),
+                c.grade_point().map_or_else(|| "-".to_owned(), |p| format!("{p:.2}")),
+                if c.is_lock.unwrap_or(false) { Msg::Locked } else { Msg::Unlocked }.text(lang).to_owned(),
+            ]
+        },
+        search: None,
+        open: None,
+        empty: Msg::NoCourses,
+    }
+}
+
+impl ActivitiesView {
+    pub fn new(app: Entity<AppController>, cx: &mut Context<Self>) -> Self {
+        let (individual_id, roleable_id) = who(&app, cx);
+        let semesters = cx.new(|cx| ListScreen::new(app.clone(), semester_layout(), student_data::activities(individual_id, roleable_id), cx));
+        let subs = [
+            cx.observe(&app, |_, _, cx| cx.notify()),
+            cx.subscribe(&semesters, |this, _, opened: &Opened<SemesterActivity>, cx| this.open(opened.0.clone(), cx)),
+        ];
+        Self { app, semesters, detail: None, _subs: subs }
+    }
+
+    fn open(&mut self, semester: SemesterActivity, cx: &mut Context<Self>) {
+        let app = self.app.clone();
+        let courses = cx.new(|cx| ListScreen::new(app, course_layout(), student_data::courses(semester.id.clone()), cx));
+        let list = courses.read(cx).list().clone();
+        // the summary above the table follows the loaded courses
+        let sub = cx.observe(&list, |_, _, cx| cx.notify());
+        self.detail = Some(Detail { semester, courses, _sub: sub });
+        cx.notify();
+    }
+
+    fn summary(detail: &Detail, lang: Lang, colors: &Colors, cx: &Context<Self>) -> Div {
+        let state = &detail.courses.read(cx).list().read(cx).state;
+        let loaded = !state.loading && state.error.is_none();
+        let known = |value: String| if loaded { value } else { "-".to_owned() };
+        let stat = |label: Msg, value: String| {
+            div()
+                .flex()
+                .flex_col()
+                .px_4()
+                .py_2()
+                .rounded_lg()
+                .border_1()
+                .border_color(colors.border)
+                .child(note(label.text(lang), colors))
+                .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child(value))
+        };
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_3()
+            .child(stat(Msg::CourseCount, known(state.items.len().to_string())))
+            .child(stat(Msg::CreditsTaken, known(format!("{:.0}", total_credits(&state.items)))))
+            .child(stat(Msg::SemesterGpaLong, format!("{:.2}", detail.semester.cumulative_index)))
+            .child(stat(Msg::CumulativeGpaLong, format!("{:.2}", detail.semester.cumulative_gpa())))
+    }
+}
+
+impl Render for ActivitiesView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = Colors::for_appearance(window);
+        let lang = self.app.read(cx).lang;
+        let Some(detail) = &self.detail else {
+            return div().size_full().child(self.semesters.clone());
+        };
+        let summary = Self::summary(detail, lang, &colors, cx);
+        let (title, courses) = (detail.semester.title().to_owned(), detail.courses.clone());
+        let back = button("back-to-activities", Msg::BackToActivities.text(lang), true, &colors).on_click(cx.listener(|this, _, _, cx| {
+            this.detail = None;
+            cx.notify();
+        }));
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(div().flex().items_center().gap_3().child(back).child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title)))
+            .child(summary)
+            .child(div().flex_1().min_h_0().child(courses))
+    }
+}

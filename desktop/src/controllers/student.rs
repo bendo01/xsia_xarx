@@ -1,6 +1,7 @@
 use crate::controllers::AppController;
 use crate::models::Session;
-use crate::models::academic::student::{SemesterActivity, Student, newest_first, pick_student};
+use crate::controllers::student_data;
+use crate::models::academic::student::{SemesterActivity, Student, newest_first};
 use crate::models::common::Page;
 use crate::services::api::{ApiClient, ApiError};
 use gpui::{AppContext, Context, Entity, Task};
@@ -55,12 +56,8 @@ impl StudentController {
 /// Blocking: runs on the background executor.
 fn fetch(session: &Session, individual_id: &str) -> Result<StudentState, ApiError> {
     let api = ApiClient::new().with_token(session.token.clone());
-    let mut students: Page<Student> = api.get("academic/student/master/students", &[("individual_id", individual_id), ("page_size", "50")])?;
-    // Only this person's identities, whatever the server's filter returns
-    students.data.retain(|s| s.individual_id.as_deref().is_none_or(|id| id == individual_id));
-
     let preferred = session.active_role().and_then(|r| r.roleable_id.as_deref());
-    let Some(student) = pick_student(&students.data, preferred).cloned() else {
+    let Some(student) = student_data::identity(&api, individual_id, preferred)? else {
         return Ok(StudentState::default());
     };
     let mut activities: Page<SemesterActivity> =

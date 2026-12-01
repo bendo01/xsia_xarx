@@ -1,4 +1,4 @@
 pub mod api;
 pub mod institution;
 #[cfg(test)]
-mod stub;
+pub mod stub;

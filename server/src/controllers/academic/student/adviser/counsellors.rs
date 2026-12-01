@@ -1,8 +1,8 @@
 use std::collections::HashMap;
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use salvo::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, PaginatorTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, IntoActiveModel, PaginatorTrait,
     QueryFilter, QueryOrder, Set, TransactionTrait, Condition, QuerySelect,
 };
 use uuid::Uuid;
@@ -14,10 +14,71 @@ use crate::dtos::academic::student::adviser::counsellors::{
 };
 use crate::dtos::common::reference::{MessageResponse, OptionItem};
 use crate::models::academic::student::adviser::counsellors as entity_mod;
+use crate::models::academic::student::adviser::decrees as decree_mod;
 use crate::models::academic::student::master::students as student_mod;
 use crate::models::academic::lecturer::master::lecturers as lecturer_mod;
 use crate::middleware::auth::auth_user_id;
 use crate::services::auth::data_scope::DataScope;
+
+/// Lecturer id -> (name, code)
+type LecturerNames = HashMap<Uuid, (Option<String>, String)>;
+/// Decree id -> (number, date)
+type DecreeNames = HashMap<Uuid, (String, NaiveDate)>;
+
+/// The lecturers and decrees referenced by `items`, one query each; deleted records are left out.
+async fn load_names<C: ConnectionTrait>(db: &C, items: &[entity_mod::Model]) -> Result<(LecturerNames, DecreeNames), DbErr> {
+    if items.is_empty() {
+        return Ok(Default::default());
+    }
+    let lecturers = lecturer_mod::Entity::find()
+        .filter(lecturer_mod::Column::Id.is_in(items.iter().map(|i| i.lecturer_id)))
+        .filter(lecturer_mod::Column::DeletedAt.is_null())
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|l| (l.id, (l.name, l.code)))
+        .collect();
+    let decrees = decree_mod::Entity::find()
+        .filter(decree_mod::Column::Id.is_in(items.iter().map(|i| i.decree_id)))
+        .filter(decree_mod::Column::DeletedAt.is_null())
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|d| (d.id, (d.decree_number, d.decree_date)))
+        .collect();
+    Ok((lecturers, decrees))
+}
+
+fn base_response(item: entity_mod::Model) -> CounsellorResponse {
+    CounsellorResponse {
+        id: item.id,
+        decree_id: item.decree_id,
+        student_id: item.student_id,
+        lecturer_id: item.lecturer_id,
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+        deleted_at: item.deleted_at,
+        sync_at: item.sync_at,
+        created_by: item.created_by,
+        updated_by: item.updated_by,
+        lecturer_name: None,
+        lecturer_nidn: None,
+        decree_number: None,
+        decree_date: None,
+    }
+}
+
+fn with_names(mut response: CounsellorResponse, lecturers: &LecturerNames, decrees: &DecreeNames) -> CounsellorResponse {
+    if let Some((name, code)) = lecturers.get(&response.lecturer_id) {
+        response.lecturer_name = name.clone();
+        response.lecturer_nidn = Some(code.clone());
+    }
+    if let Some((number, date)) = decrees.get(&response.decree_id) {
+        response.decree_number = Some(number.clone());
+        response.decree_date = Some(*date);
+    }
+    response
+}
 
 #[endpoint(tags("Academic - Student - Adviser - Counsellor"), status_codes(200, 500))]
 pub async fn index(
@@ -44,19 +105,8 @@ pub async fn index(
 
     let items = paginator.fetch_page(page.saturating_sub(1)).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-    let data = items.into_iter().map(|item| CounsellorResponse {
-            id: item.id,
-            decree_id: item.decree_id,
-            student_id: item.student_id,
-            lecturer_id: item.lecturer_id,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-            deleted_at: item.deleted_at,
-            sync_at: item.sync_at,
-            created_by: item.created_by,
-            updated_by: item.updated_by,
-
-    }).collect();
+    let (lecturers, decrees) = load_names(db, &items).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
+    let data = items.into_iter().map(|item| with_names(base_response(item), &lecturers, &decrees)).collect();
 
     Ok(Json(PaginatedCounsellorResponse {
         data,
@@ -87,20 +137,11 @@ pub async fn show(
         .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
         .ok_or_else(|| StatusError::not_found().brief("Counsellor not found"))?;
 
-    Ok(Json(CounsellorResponse {
-            id: item.id,
-            decree_id: item.decree_id,
-            student_id: item.student_id,
-            lecturer_id: item.lecturer_id,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-            deleted_at: item.deleted_at,
-            sync_at: item.sync_at,
-            created_by: item.created_by,
-            updated_by: item.updated_by,
+    let (lecturers, decrees) = load_names(db, std::slice::from_ref(&item)).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
+    Ok(Json(with_names(base_response(item), &lecturers, &decrees)))
+}
 
-    }))
-}#[endpoint(tags("Academic - Student - Adviser - Counsellor"), status_codes(200, 400, 500))]
+#[endpoint(tags("Academic - Student - Adviser - Counsellor"), status_codes(200, 400, 500))]
 pub async fn store(
         req: &mut Request,
         depot: &mut Depot,
@@ -137,19 +178,8 @@ pub async fn store(
         scope.ensure_visible::<entity_mod::Entity, _>(&txn, item.id).await?;
         txn.commit().await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-        Ok(Json(CounsellorResponse {
-            id: item.id,
-            decree_id: item.decree_id,
-            student_id: item.student_id,
-            lecturer_id: item.lecturer_id,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-            deleted_at: item.deleted_at,
-            sync_at: item.sync_at,
-            created_by: item.created_by,
-            updated_by: item.updated_by,
-
-        }))
+        let (lecturers, decrees) = load_names(db, std::slice::from_ref(&item)).await.unwrap_or_default();
+        Ok(Json(with_names(base_response(item), &lecturers, &decrees)))
 }
 
 #[endpoint(tags("Academic - Student - Adviser - Counsellor"), status_codes(200, 400, 404, 500))]
@@ -198,19 +228,8 @@ pub async fn update(
         scope.ensure_visible::<entity_mod::Entity, _>(&txn, item.id).await?;
         txn.commit().await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-        Ok(Json(CounsellorResponse {
-            id: item.id,
-            decree_id: item.decree_id,
-            student_id: item.student_id,
-            lecturer_id: item.lecturer_id,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-            deleted_at: item.deleted_at,
-            sync_at: item.sync_at,
-            created_by: item.created_by,
-            updated_by: item.updated_by,
-
-        }))
+        let (lecturers, decrees) = load_names(db, std::slice::from_ref(&item)).await.unwrap_or_default();
+        Ok(Json(with_names(base_response(item), &lecturers, &decrees)))
 }
 #[endpoint(tags("Academic - Student - Adviser - Counsellor"), status_codes(200, 400, 404, 500))]
 pub async fn delete(
@@ -356,4 +375,43 @@ pub async fn option_select(
     data.sort_by(|a, b| a.name.cmp(&b.name));
 
     Ok(Json(data))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn response(lecturer_id: Uuid, decree_id: Uuid) -> CounsellorResponse {
+        CounsellorResponse {
+            id: Uuid::nil(),
+            decree_id,
+            student_id: Uuid::nil(),
+            lecturer_id,
+            created_at: None,
+            updated_at: None,
+            deleted_at: None,
+            sync_at: None,
+            created_by: None,
+            updated_by: None,
+            lecturer_name: None,
+            lecturer_nidn: None,
+            decree_number: None,
+            decree_date: None,
+        }
+    }
+
+    #[test]
+    fn counsellor_names_come_from_the_referenced_records() {
+        let (lecturer, decree) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let date = NaiveDate::from_ymd_opt(2025, 8, 1).unwrap();
+        let lecturers = LecturerNames::from([(lecturer, (Some("Sample Lecturer".to_owned()), "0001".to_owned()))]);
+        let decrees = DecreeNames::from([(decree, ("SK-1".to_owned(), date))]);
+
+        let found = with_names(response(lecturer, decree), &lecturers, &decrees);
+        assert_eq!((found.lecturer_name.as_deref(), found.lecturer_nidn.as_deref()), (Some("Sample Lecturer"), Some("0001")));
+        assert_eq!((found.decree_number.as_deref(), found.decree_date), (Some("SK-1"), Some(date)));
+
+        let missing = with_names(response(decree, lecturer), &lecturers, &decrees);
+        assert_eq!((missing.lecturer_name, missing.lecturer_nidn, missing.decree_number, missing.decree_date), (None, None, None, None));
+    }
 }

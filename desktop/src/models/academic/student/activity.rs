@@ -36,6 +36,12 @@ impl SemesterActivity {
     pub fn title(&self) -> &str {
         self.academic_year_name.as_deref().or(self.name.as_deref()).unwrap_or("-")
     }
+
+    /// IPK, falling back to the semester GPA while the cumulative one is not computed yet
+    /// (as `ActivityCourses.tsx` does).
+    pub fn cumulative_gpa(&self) -> f64 {
+        if self.grand_cumulative_index != 0.0 { self.grand_cumulative_index } else { self.cumulative_index }
+    }
 }
 
 /// Orders by academic year code, newest first; the API orders by creation time, which can differ.
@@ -62,5 +68,8 @@ mod tests {
         assert_eq!(ids, ["a3", "a1", "a2"]);
         assert_eq!((page.data[1].title(), page.data[1].total_credit), ("2023 Ganjil", Some(20.0)));
         assert_eq!(page.data[2].title(), "-");
+        assert_eq!(page.data[1].cumulative_gpa(), 3.4);
+        let fresh = SemesterActivity { cumulative_index: 3.1, ..Default::default() };
+        assert_eq!(fresh.cumulative_gpa(), 3.1);
     }
 }

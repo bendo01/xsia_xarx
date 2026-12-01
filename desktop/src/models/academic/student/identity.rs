@@ -14,6 +14,12 @@ pub struct Student {
     pub unit_name: Option<String>,
     #[serde(default)]
     pub status_name: Option<String>,
+    /// How the student was admitted
+    #[serde(default)]
+    pub selection_type_name: Option<String>,
+    /// Registration date, `YYYY-MM-DD`
+    #[serde(default)]
+    pub registered: Option<String>,
 }
 
 /// The identity behind the active role (`preferred_id`), otherwise the first one.
