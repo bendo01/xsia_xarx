@@ -376,6 +376,8 @@ async fn run_ask(
     })
     .await
     .map_err(|_| anyhow::anyhow!(BUSY_MESSAGE))?;
+    // "" plus the note: the part appended after the model's answer ("" when nothing was withheld)
+    let note = student_assistant::with_withheld_note("", &data);
     let q = question.to_owned();
     let prompt = tokio::task::spawn_blocking(move || fit_prompt(kind, viewpoint, &q, &data, regulations)).await??;
     let _ = tx.send(Event("student", student_event));
@@ -388,10 +390,15 @@ async fn run_ask(
     })
     .await??;
 
+    // Withheld sections get a fixed sentence from the server after the model's answer
+    let answer = format!("{}{note}", stats.text.trim());
+    if !note.is_empty() {
+        let _ = tx.send(Event("token", json!({ "text": note })));
+    }
     let _ = tx.send(Event(
         "done",
         json!({
-            "answer": stats.text.trim(),
+            "answer": answer,
             "prompt_tokens": stats.prompt_tokens,
             "new_tokens": stats.new_tokens,
             "total_ms": started.elapsed().as_millis(),
@@ -400,5 +407,5 @@ async fn run_ask(
             "model_id": kind.id(),
         }),
     ));
-    Ok(stats.text)
+    Ok(answer)
 }

@@ -327,7 +327,7 @@ pub fn render_context(data: &StudentData, limits: Limits) -> String {
     }
     if !data.withheld.is_empty() {
         out.push_str(&format!(
-            "TIDAK DIIZINKAN untuk penanya: {}. Bila ditanya tentang itu, jawab bahwa penanya tidak berhak melihatnya.\n",
+            "Penanya tidak boleh melihat: {}. Jangan membahasnya.\n",
             withheld_labels(&data.withheld).join(", ")
         ));
     }
@@ -356,9 +356,14 @@ fn withheld_labels(sections: &[&'static str]) -> Vec<&'static str> {
 /// needs no model. `None` when anything was allowed, so the model answers that part and the context names the rest
 pub fn refusal(data: &StudentData) -> Option<String> {
     let nothing_allowed = data.profile.is_none() && data.academic.is_none() && data.finance.is_none() && data.sensitive.is_none();
-    if !nothing_allowed || data.withheld.is_empty() {
+    if !nothing_allowed {
         return None;
     }
+    withheld_sentence(data)
+}
+
+/// "Anda tidak berhak melihat {list} mahasiswa tersebut." for the withheld sections, `None` when nothing is withheld
+fn withheld_sentence(data: &StudentData) -> Option<String> {
     let labels = withheld_labels(&data.withheld);
     let list = match labels.as_slice() {
         [one] => (*one).to_owned(),
@@ -368,14 +373,23 @@ pub fn refusal(data: &StudentData) -> Option<String> {
     Some(format!("Anda tidak berhak melihat {list} mahasiswa tersebut."))
 }
 
+/// The part of an answer the server writes itself: when some sections were withheld, the model's answer is followed by
+/// the fixed sentence saying so, because wording an access refusal is not left to a small model
+pub fn with_withheld_note(answer: &str, data: &StudentData) -> String {
+    match withheld_sentence(data) {
+        Some(note) => format!("{}\n\n{note}", answer.trim()),
+        None => answer.trim().to_owned(),
+    }
+}
+
 const SYSTEM: &str = "Kamu adalah asisten akademik perguruan tinggi. \
 Jawab dalam Bahasa Indonesia, HANYA berdasarkan DATA MAHASISWA dan ATURAN yang diberikan. \
 Jawab dengan satu atau dua kalimat lengkap yang langsung menjawab pertanyaan dan menyebut hal yang ditanyakan, \
 dengan bentuk seperti 'IPK terakhir Anda adalah X dari Y SKS.' di mana X dan Y diambil dari data. \
-Untuk daftar, misalnya nilai beberapa mata kuliah, tulis satu butir singkat per baris. \
+Jika ditanya nilai atau daftar mata kuliah, tulis satu baris per mata kuliah berisi nama mata kuliah dan hurufnya. \
 Salin angka, nama, dan tanggal persis seperti di data, termasuk tanda koma pada angka desimal; jangan menghitung ulang, membulatkan, atau menebak. \
 Jika yang ditanyakan tidak ada di data, katakan dengan sopan bahwa informasinya belum tercatat. \
-Jika data ditandai TIDAK DIIZINKAN, katakan bahwa penanya tidak berhak melihatnya dan jangan menyebut isinya. \
+Hal yang tertulis 'Penanya tidak boleh melihat' jangan dibahas dan jangan disebut sama sekali; server menambahkan catatannya sendiri. \
 Jangan mengulang pertanyaan, jangan menyapa panjang, dan jangan menambahkan pengetahuan di luar data.";
 
 /// Who the answer is addressed to
@@ -510,7 +524,7 @@ mod tests {
     fn withheld_sections_are_named_but_not_included() {
         let data = StudentData { withheld: vec!["finance", "sensitive"], ..StudentData::default() };
         let text = render_context(&data, Limits::START);
-        assert!(text.contains("TIDAK DIIZINKAN untuk penanya: data keuangan, data pribadi"));
+        assert!(text.contains("Penanya tidak boleh melihat: data keuangan, data pribadi"));
         assert!(!text.contains("KEUANGAN:"));
     }
 
@@ -743,7 +757,17 @@ mod tests {
             ..StudentData::default()
         };
         let text = render_context(&partly, Limits::START);
-        assert!(text.contains("TIDAK DIIZINKAN untuk penanya: data pribadi. Bila ditanya tentang itu, jawab bahwa penanya tidak berhak"));
+        assert!(text.contains("Penanya tidak boleh melihat: data pribadi. Jangan membahasnya."));
         assert!(!text.contains("bobot"), "grade points are not in the prompt");
+    }
+
+    #[test]
+    fn the_server_adds_the_access_note_after_the_answer() {
+        let none = StudentData::default();
+        assert_eq!(with_withheld_note("  IPK 3,61.  ", &none), "IPK 3,61.");
+        let one = StudentData { withheld: vec!["finance"], ..StudentData::default() };
+        assert_eq!(with_withheld_note("IPK 3,61.", &one), "IPK 3,61.\n\nAnda tidak berhak melihat data keuangan mahasiswa tersebut.");
+        let two = StudentData { withheld: vec!["finance", "sensitive"], ..StudentData::default() };
+        assert!(with_withheld_note("x", &two).ends_with("Anda tidak berhak melihat data keuangan dan data pribadi mahasiswa tersebut."));
     }
 }

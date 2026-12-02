@@ -424,7 +424,9 @@ fn model_answer(llm: &LlmService, kind: LlmKind, viewpoint: student_assistant::V
     let params = GenParams { temperature: 0.0, max_new_tokens: 140, ..GenParams::default() };
     let context = student_assistant::render_context(data, Limits::START);
     let prompt = student_assistant::build_prompt(kind, viewpoint, question, &context, &[]);
-    llm.generate(&prompt, &params, |_| true).expect("generate").text.trim().to_owned()
+    let answer = llm.generate(&prompt, &params, |_| true).expect("generate").text;
+    // as served: the server adds the access note after the model's answer
+    student_assistant::with_withheld_note(&answer, data)
 }
 
 fn show(label: &str, answer: &str) {
