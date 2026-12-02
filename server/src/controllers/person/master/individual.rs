@@ -364,6 +364,11 @@ pub async fn show(
         .await
         .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
         .ok_or_else(|| StatusError::not_found().brief("Individual not found"))?;
+    // Phones, emails and family members are in this body: only the person and those allowed by `person_scope`
+    let scope = crate::services::auth::data_scope::DataScope::resolve(db, depot).await?;
+    if !crate::services::auth::person_scope::can_read_individual(db, depot, &scope, item.id).await? {
+        return Err(StatusError::not_found().brief("Individual not found"));
+    }
 
     let gender = item
         .find_related(crate::models::person::reference::gender::Entity)

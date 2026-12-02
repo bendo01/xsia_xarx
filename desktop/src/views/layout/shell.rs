@@ -1,9 +1,11 @@
 //! The signed-in window: header, role switcher, side menu and the current screen.
 
 use crate::controllers::AppController;
+use crate::controllers::academic::lecturer::master::lecturers::LecturerProfileController;
 use crate::controllers::academic::student::master::students::StudentController;
 use crate::library::i18n::Msg;
 use crate::models::navigation::{Screen, menu};
+use crate::views::academic::lecturer::master::lecturer_profile::lecturer_panel;
 use crate::views::academic::student::adviser::counsellors;
 use crate::views::academic::student::campaign::student_activities::ActivitiesView;
 use crate::views::academic::student::master::{student_profile::student_panel, students};
@@ -12,6 +14,7 @@ use gpui::{AnyView, AppContext, Context, Entity, FontWeight, Subscription, Windo
 
 enum Content {
     Student(Entity<StudentController>),
+    Lecturer(Entity<LecturerProfileController>),
     View(AnyView),
     Placeholder,
 }
@@ -49,6 +52,12 @@ impl ShellView {
                 let sub = cx.observe(&student, |_, _, cx| cx.notify());
                 student.update(cx, |s, cx| s.load(cx));
                 (Content::Student(student), Some(sub))
+            }
+            Screen::LecturerProfile => {
+                let lecturer = cx.new(|_| LecturerProfileController::new(app.clone()));
+                let sub = cx.observe(&lecturer, |_, _, cx| cx.notify());
+                lecturer.update(cx, |l, cx| l.load(cx));
+                (Content::Lecturer(lecturer), Some(sub))
             }
             Screen::StudentActivities => (Content::View(cx.new(|cx| ActivitiesView::new(app.clone(), cx)).into()), None),
             Screen::StudentAdvisers => (Content::View(counsellors::advisers(app, cx)), None),
@@ -192,6 +201,7 @@ impl Render for ShellView {
 
         let content = match &self.content {
             Content::Student(controller) => student_panel(controller, lang, &colors, cx).into_any_element(),
+            Content::Lecturer(controller) => lecturer_panel(controller, lang, &colors, cx).into_any_element(),
             Content::View(view) => view.clone().into_any_element(),
             Content::Placeholder => note(Msg::NotAvailableYet.text(lang), &colors).into_any_element(),
         };

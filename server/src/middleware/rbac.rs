@@ -111,6 +111,14 @@ pub const INSTITUTION_WIDE_POSITION_TYPE_IDS: &[Uuid] = &[
     uuid::uuid!("4c121c70-0e97-41af-a0f1-d2ad0ac963ac"), // Staff Biro Administrasi Akademik dan Kemahasiswaan
 ];
 
+/// Position types that manage the institution's people and may read any person (same ids as
+/// `INSTITUTION_ADMIN_POSITION_TYPES` in `web_app/src/lib/rectorat-rights.ts`)
+pub const INSTITUTION_ADMIN_POSITION_TYPE_IDS: &[Uuid] = &[
+    uuid::uuid!("e34401db-84ec-450b-bdba-6b9640fc3ae8"), // Rektor
+    uuid::uuid!("b92fb48d-53c6-4219-a826-432bdae23ae5"), // Kepala Biro Administrasi Umum
+    uuid::uuid!("d7208431-ba92-4c75-855c-3f8ab651646f"), // Kepala Pengembangan Teknologi Informasi
+];
+
 /// Position types limited to the students of their own unit (study program)
 pub const UNIT_SCOPED_POSITION_TYPE_IDS: &[Uuid] = &[
     uuid::uuid!("b3ad82b8-520b-4b77-8cca-b487bf77a91c"), // Kepala Program Studi

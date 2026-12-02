@@ -613,12 +613,8 @@ pub async fn show(
     let id_str = req.param::<String>("id").ok_or_else(|| StatusError::bad_request().brief("Missing parameter id"))?;
     let id = Uuid::parse_str(&id_str).map_err(|_| StatusError::bad_request().brief("Invalid UUID format"))?;
 
-    let item = entity_mod::Entity::find_by_id(id)
-        .filter(entity_mod::Column::DeletedAt.is_null())
-        .one(db)
-        .await
-        .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
-        .ok_or_else(|| StatusError::not_found().brief("Lecturer not found"))?;
+    // Only the lecturer themselves and those allowed by `person_scope`
+    let item = crate::services::auth::person_scope::readable_lecturer(db, depot, id).await?;
 
     let response = load_lecturer_with_relations(&item, db).await?;
     Ok(Json(response))
@@ -966,6 +962,7 @@ pub async fn get_teach_credit_chart(
         .or_else(|| req.query::<String>("lecturer_id"))
         .ok_or_else(|| StatusError::bad_request().brief("Missing parameter lecturer_id"))?;
     let lecturer_id = Uuid::parse_str(&lecturer_id_str).map_err(|_| StatusError::bad_request().brief("Invalid UUID format"))?;
+    crate::services::auth::person_scope::readable_lecturer(db, depot, lecturer_id).await?;
 
     let chart_data = load_lecturer_teach_credit_chart(lecturer_id, db).await?;
     Ok(Json(chart_data))
@@ -986,6 +983,7 @@ pub async fn get_yearly_credit_trends(
         .or_else(|| req.query::<String>("lecturer_id"))
         .ok_or_else(|| StatusError::bad_request().brief("Missing parameter lecturer_id"))?;
     let lecturer_id = Uuid::parse_str(&lecturer_id_str).map_err(|_| StatusError::bad_request().brief("Invalid UUID format"))?;
+    crate::services::auth::person_scope::readable_lecturer(db, depot, lecturer_id).await?;
 
     let chart_data = load_lecturer_teach_credit_chart(lecturer_id, db).await?;
     Ok(Json(chart_data))
@@ -1005,6 +1003,7 @@ pub async fn get_teach_lecture_chart(
         .or_else(|| req.query::<String>("lecturer_id"))
         .ok_or_else(|| StatusError::bad_request().brief("Missing parameter lecturer_id"))?;
     let lecturer_id = Uuid::parse_str(&lecturer_id_str).map_err(|_| StatusError::bad_request().brief("Invalid UUID format"))?;
+    crate::services::auth::person_scope::readable_lecturer(db, depot, lecturer_id).await?;
 
     use sea_orm::{ConnectionTrait, Statement, DbBackend};
     

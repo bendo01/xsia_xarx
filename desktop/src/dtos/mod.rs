@@ -4,3 +4,4 @@
 pub mod academic;
 pub mod auth;
 pub mod common;
+pub mod person;
