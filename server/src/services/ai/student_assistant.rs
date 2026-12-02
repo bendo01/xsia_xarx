@@ -197,6 +197,29 @@ fn number(value: Option<f64>) -> String {
     value.map_or_else(|| "-".to_owned(), |v| format!("{v:.2}").replace('.', ","))
 }
 
+/// Credits (SKS): a whole number without decimals (`107`), otherwise one decimal with the comma (`3,5`)
+fn credits(value: Option<f64>) -> String {
+    match value {
+        None => "-".to_owned(),
+        Some(v) if (v - v.round()).abs() < 0.005 => format!("{}", v.round() as i64),
+        Some(v) => format!("{v:.1}").replace('.', ","),
+    }
+}
+
+/// Rupiah with dots between thousands and no decimals (`Rp1.500.000`)
+fn rupiah(value: Option<f64>) -> String {
+    let Some(v) = value else { return "-".to_owned() };
+    let digits = (v.abs().round() as i64).to_string();
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            grouped.push('.');
+        }
+        grouped.push(c);
+    }
+    format!("{}Rp{grouped}", if v < 0.0 { "-" } else { "" })
+}
+
 fn render_profile(p: &Profile) -> String {
     let counsellors = if p.counsellors.is_empty() { "-".to_owned() } else { p.counsellors.join(", ") };
     format!(
@@ -208,7 +231,7 @@ fn render_profile(p: &Profile) -> String {
 fn render_academic(a: &Academic, limits: Limits) -> String {
     let mut out = String::from("AKADEMIK:\n");
     if let Some(ipk) = a.latest_cumulative_index {
-        out.push_str(&format!("IPK terakhir {} dari {} SKS.\n", number(Some(ipk)), number(a.latest_cumulative_credit)));
+        out.push_str(&format!("IPK terakhir {} dari {} SKS.\n", number(Some(ipk)), credits(a.latest_cumulative_credit)));
     } else if !a.semesters.is_empty() {
         out.push_str("IPK belum tersedia: belum ada nilai yang tercatat.\n");
     }
@@ -219,9 +242,9 @@ fn render_academic(a: &Academic, limits: Limits) -> String {
             "- {}: IPS {} ({} SKS), IPK {} ({} SKS){}\n",
             s.name,
             number(s.index),
-            number(s.credit),
+            credits(s.credit),
             number(s.cumulative_index),
-            number(s.cumulative_credit),
+            credits(s.cumulative_credit),
             if s.computed { " [dihitung dari nilai yang tercatat]" } else { "" }
         ));
     }
@@ -231,14 +254,13 @@ fn render_academic(a: &Academic, limits: Limits) -> String {
             out.push_str("- (belum ada nilai)\n");
         }
         for g in a.grades.iter().take(limits.grades) {
-            let mark = g.mark.map_or(String::new(), |m| format!(", angka {m:.2}"));
+            let mark = g.mark.map_or(String::new(), |m| format!(", angka {}", number(Some(m))));
             out.push_str(&format!(
-                "- {} {} ({} SKS): huruf {}, bobot {}{mark}\n",
+                "- {} {} ({} SKS): huruf {}{mark}\n",
                 g.course_code,
                 g.course,
-                number(g.credit),
-                g.letter.as_deref().unwrap_or("-"),
-                number(g.points)
+                credits(g.credit),
+                g.letter.as_deref().unwrap_or("-")
             ));
         }
         if a.grades.len() > limits.grades {
@@ -259,10 +281,10 @@ fn render_finance(f: &Finance) -> String {
     let mut out = format!(
         "KEUANGAN: kategori biaya {}; biaya {}. Data pembayaran tidak tersedia, hanya biaya yang ditetapkan.\n",
         f.category.as_deref().unwrap_or("-"),
-        number(f.fee)
+        rupiah(f.fee)
     );
     for s in &f.per_semester {
-        out.push_str(&format!("- {}: biaya {}\n", s.semester, number(s.fee)));
+        out.push_str(&format!("- {}: biaya {}\n", s.semester, rupiah(s.fee)));
     }
     out
 }
@@ -304,22 +326,46 @@ pub fn render_context(data: &StudentData, limits: Limits) -> String {
         out.push_str(&render_sensitive(s, limits));
     }
     if !data.withheld.is_empty() {
-        let labels: Vec<&str> = data
-            .withheld
-            .iter()
-            .map(|w| match *w {
-                "profile" => "profil",
-                "academic" => "akademik",
-                "finance" => "keuangan",
-                _ => "data pribadi",
-            })
-            .collect();
-        out.push_str(&format!("TIDAK DIIZINKAN untuk penanya: {}.\n", labels.join(", ")));
+        out.push_str(&format!(
+            "TIDAK DIIZINKAN untuk penanya: {}. Bila ditanya tentang itu, jawab bahwa penanya tidak berhak melihatnya.\n",
+            withheld_labels(&data.withheld).join(", ")
+        ));
     }
     if out.is_empty() {
         out.push_str("(tidak ada data)\n");
     }
     out
+}
+
+/// What a section is called when it is withheld
+fn withheld_label(section: &str) -> &'static str {
+    match section {
+        "profile" => "profil",
+        "academic" => "data akademik",
+        "finance" => "data keuangan",
+        _ => "data pribadi",
+    }
+}
+
+fn withheld_labels(sections: &[&'static str]) -> Vec<&'static str> {
+    sections.iter().map(|s| withheld_label(s)).collect()
+}
+
+/// The answer when the caller may read none of what was asked. It is fixed text, not the model's: a small model words a
+/// refusal unreliably (it once said the data "does not list" a fee that it was not allowed to show), and a refusal
+/// needs no model. `None` when anything was allowed, so the model answers that part and the context names the rest
+pub fn refusal(data: &StudentData) -> Option<String> {
+    let nothing_allowed = data.profile.is_none() && data.academic.is_none() && data.finance.is_none() && data.sensitive.is_none();
+    if !nothing_allowed || data.withheld.is_empty() {
+        return None;
+    }
+    let labels = withheld_labels(&data.withheld);
+    let list = match labels.as_slice() {
+        [one] => (*one).to_owned(),
+        [init @ .., last] => format!("{} dan {last}", init.join(", ")),
+        [] => return None,
+    };
+    Some(format!("Anda tidak berhak melihat {list} mahasiswa tersebut."))
 }
 
 const SYSTEM: &str = "Kamu adalah asisten akademik perguruan tinggi. \
@@ -464,7 +510,7 @@ mod tests {
     fn withheld_sections_are_named_but_not_included() {
         let data = StudentData { withheld: vec!["finance", "sensitive"], ..StudentData::default() };
         let text = render_context(&data, Limits::START);
-        assert!(text.contains("TIDAK DIIZINKAN untuk penanya: keuangan, data pribadi"));
+        assert!(text.contains("TIDAK DIIZINKAN untuk penanya: data keuangan, data pribadi"));
         assert!(!text.contains("KEUANGAN:"));
     }
 
@@ -639,7 +685,7 @@ mod tests {
             grades: vec![],
             final_assignment: vec![],
         };
-        assert!(render_academic(&academic, Limits::START).contains("IPK terakhir 3,46 dari 100,00 SKS"));
+        assert!(render_academic(&academic, Limits::START).contains("IPK terakhir 3,46 dari 100 SKS"));
     }
 
     #[test]
@@ -649,5 +695,55 @@ mod tests {
         let other = build_prompt(LlmKind::Qwen, Viewpoint::Other, "IPK dia?", "x\n", &[]);
         assert!(other.contains("mahasiswa tersebut") && other.contains("jangan memakai 'Anda'"));
         assert!(own.contains("satu atau dua kalimat lengkap") && other.contains("satu atau dua kalimat lengkap"));
+    }
+
+    #[test]
+    fn credits_drop_decimals_when_whole() {
+        assert_eq!(credits(Some(107.0)), "107");
+        assert_eq!(credits(Some(3.0)), "3");
+        assert_eq!(credits(Some(2.5)), "2,5");
+        assert_eq!(credits(None), "-");
+    }
+
+    #[test]
+    fn rupiah_groups_thousands_with_dots() {
+        assert_eq!(rupiah(Some(1_500_000.0)), "Rp1.500.000");
+        assert_eq!(rupiah(Some(750.0)), "Rp750");
+        assert_eq!(rupiah(Some(0.0)), "Rp0");
+        assert_eq!(rupiah(Some(12_345_678.4)), "Rp12.345.678");
+        assert_eq!(rupiah(Some(-2_500.0)), "-Rp2.500");
+        assert_eq!(rupiah(None), "-");
+        let finance = Finance { category: Some("Reguler".into()), fee: Some(3_250_000.0), per_semester: vec![] };
+        assert!(render_finance(&finance).contains("biaya Rp3.250.000"));
+    }
+
+    #[test]
+    fn a_refusal_is_fixed_text_only_when_nothing_is_allowed() {
+        let data = StudentData { withheld: vec!["finance"], ..StudentData::default() };
+        assert_eq!(refusal(&data).as_deref(), Some("Anda tidak berhak melihat data keuangan mahasiswa tersebut."));
+        let two = StudentData { withheld: vec!["finance", "sensitive"], ..StudentData::default() };
+        assert_eq!(refusal(&two).as_deref(), Some("Anda tidak berhak melihat data keuangan dan data pribadi mahasiswa tersebut."));
+        let three = StudentData { withheld: vec!["profile", "finance", "sensitive"], ..StudentData::default() };
+        assert_eq!(refusal(&three).as_deref(), Some("Anda tidak berhak melihat profil, data keuangan dan data pribadi mahasiswa tersebut."));
+        // Nothing withheld: nothing to refuse. Part allowed: the model answers that part
+        assert_eq!(refusal(&StudentData::default()), None);
+        let partly = StudentData {
+            finance: Some(Finance { category: None, fee: None, per_semester: vec![] }),
+            withheld: vec!["sensitive"],
+            ..StudentData::default()
+        };
+        assert_eq!(refusal(&partly), None);
+    }
+
+    #[test]
+    fn the_context_tells_the_model_how_to_refuse_the_rest() {
+        let partly = StudentData {
+            finance: Some(Finance { category: None, fee: None, per_semester: vec![] }),
+            withheld: vec!["sensitive"],
+            ..StudentData::default()
+        };
+        let text = render_context(&partly, Limits::START);
+        assert!(text.contains("TIDAK DIIZINKAN untuk penanya: data pribadi. Bila ditanya tentang itu, jawab bahwa penanya tidak berhak"));
+        assert!(!text.contains("bobot"), "grade points are not in the prompt");
     }
 }

@@ -27,6 +27,7 @@ use crate::models::ai::conversation;
 use crate::models::auth::role;
 use crate::services::ai::generation::{GenParams, LlmKind, LlmService};
 use crate::services::ai::student_assistant::{self, Intent, Limits, Viewpoint};
+use crate::services::ai::llm_queue;
 use crate::services::ai::student_audit;
 use crate::services::ai::student_data::{self, StudentData};
 use crate::services::ai::student_scope::{self, Actor, DataScope};
@@ -37,6 +38,8 @@ const MAX_QUESTION_CHARS: usize = 1000;
 /// Regulation chunks added when the question is about rules
 const REGULATION_SOURCES: usize = 2;
 /// Stored in place of an answer that restates personal data, so history never holds that data
+/// Sent when a question waited for the model longer than `ASSISTANT_QUEUE_TIMEOUT_SECS`
+const BUSY_MESSAGE: &str = "Asisten sedang melayani pertanyaan lain. Coba lagi sebentar.";
 const SENSITIVE_PLACEHOLDER: &str = "[Jawaban memuat data pribadi dan tidak disimpan di riwayat]";
 
 fn internal(e: impl std::fmt::Display) -> StatusError {
@@ -305,6 +308,8 @@ pub async fn ask(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
         "guessed": guessed,
     });
     let stores_answer = data.sensitive.is_none();
+    let (audit_role_id, audit_position_type_id) = (who.role.id, who.role.position_type_id);
+    let categories_read: Vec<&'static str> = read.clone();
     let viewpoint = if matches!(actor, Actor::Student(_)) { Viewpoint::Own } else { Viewpoint::Other };
     let user_id = who.user_id;
 
@@ -320,6 +325,20 @@ pub async fn ask(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
             Err(e) => {
                 tracing::warn!("Assistant question failed: {e:#}");
                 let _ = tx.send(Event("error", json!({ "message": format!("{e:#}") })));
+                // The request was audited as allowed before the answer was tried; say that no answer came of it
+                let entry = student_audit::Entry {
+                    user_id,
+                    role_id: audit_role_id,
+                    position_type_id: audit_position_type_id,
+                    student_id: Some(student_id),
+                    conversation_id: Some(conversation_id),
+                    outcome: "error",
+                    categories: &categories_read,
+                    withheld: &[],
+                };
+                if let Err(audit_error) = student_audit::record(&db, &entry).await {
+                    tracing::warn!("Could not record the failed assistant request: {audit_error}");
+                }
             }
         }
     });
@@ -328,7 +347,7 @@ pub async fn ask(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Re
     Ok(())
 }
 
-/// Builds the prompt, streams the answer and returns its text
+/// Waits for the model, builds the prompt, streams the answer and returns its text. The turn is held until the answer is done
 async fn run_ask(
     kind: LlmKind,
     viewpoint: Viewpoint,
@@ -340,6 +359,23 @@ async fn run_ask(
     tx: mpsc::UnboundedSender<Event>,
 ) -> anyhow::Result<String> {
     let started = Instant::now();
+    // Nothing the caller asked for may be shown: refuse with fixed text, without queueing for or asking the model
+    if let Some(text) = student_assistant::refusal(&data) {
+        let _ = tx.send(Event("student", student_event));
+        let _ = tx.send(Event("token", json!({ "text": text })));
+        let _ = tx.send(Event(
+            "done",
+            json!({ "answer": text, "prompt_tokens": 0, "new_tokens": 0, "total_ms": started.elapsed().as_millis(), "finish_reason": "refused", "model": null, "model_id": null }),
+        ));
+        return Ok(text);
+    }
+    // The model answers one question at a time: wait for the turn instead of failing, and say so while waiting
+    let queued_tx = tx.clone();
+    let _turn = llm_queue::acquire_notifying(move || {
+        let _ = queued_tx.send(Event("queued", json!({ "message": "Menunggu giliran, asisten sedang melayani pertanyaan lain." })));
+    })
+    .await
+    .map_err(|_| anyhow::anyhow!(BUSY_MESSAGE))?;
     let q = question.to_owned();
     let prompt = tokio::task::spawn_blocking(move || fit_prompt(kind, viewpoint, &q, &data, regulations)).await??;
     let _ = tx.send(Event("student", student_event));

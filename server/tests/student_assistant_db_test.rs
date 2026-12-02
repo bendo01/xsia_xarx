@@ -378,6 +378,7 @@ async fn audit_rows_have_the_shape_the_migration_creates() {
 #[tokio::test]
 #[ignore]
 async fn the_local_model_repeats_the_numbers_in_the_data() {
+    let _turn = LLM_LOCK.lock().await;
     let kind = LlmKind::default();
     if !kind.model_path().is_file() || !kind.tokenizer_path().is_file() {
         println!("SKIPPED: model files are missing");
@@ -416,6 +417,9 @@ async fn the_local_model_repeats_the_numbers_in_the_data() {
     }
 }
 
+/// The model answers one question at a time and refuses a second, so the tests that use it take turns
+static LLM_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn model_answer(llm: &LlmService, kind: LlmKind, viewpoint: student_assistant::Viewpoint, question: &str, data: &student_data::StudentData) -> String {
     let params = GenParams { temperature: 0.0, max_new_tokens: 140, ..GenParams::default() };
     let context = student_assistant::render_context(data, Limits::START);
@@ -434,6 +438,7 @@ fn show(label: &str, answer: &str) {
 #[tokio::test]
 #[ignore]
 async fn the_local_model_answers_in_sentences() {
+    let _turn = LLM_LOCK.lock().await;
     use student_assistant::Viewpoint::{Other, Own};
     let kind = LlmKind::default();
     if !kind.model_path().is_file() || !kind.tokenizer_path().is_file() {
@@ -495,16 +500,31 @@ async fn the_local_model_answers_in_sentences() {
     let codes: Vec<&str> = academic.grades.iter().take(5).map(|g| g.course_code.as_str()).collect();
     let named = codes.iter().filter(|c| !c.is_empty() && answer.contains(**c)).count();
     let names_named = academic.grades.iter().take(5).filter(|g| !g.course.is_empty() && answer.to_lowercase().contains(&g.course.to_lowercase())).count();
+    let dotted_decimal = answer.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit());
+    if dotted_decimal { failures.push("grades: a decimal with a dot instead of a comma".into()); }
     if named.max(names_named) < codes.len().min(3) { failures.push(format!("grades: only {} of the first {} courses named", named.max(names_named), codes.len())); }
 
-    println!("a fee the caller may not see");
+    println!("a fee the caller may not see (nothing allowed: fixed text, no model)");
     let blocked = DataScope { profile: true, academic: true, finance: false, sensitive: false, teach_ids: None };
     let withheld = student_data::load(&db, id, &blocked, only(false, true, false), None).await.expect("load");
     assert_eq!(withheld.withheld, vec!["finance"]);
-    let answer = model_answer(llm, kind, Other, "Berapa biaya kuliah mahasiswa ini?", &withheld);
-    show("withheld", &answer);
-    if !answer.to_lowercase().contains("tidak") { failures.push("withheld: does not say it is not allowed".into()); }
-    if has_digit(&answer) { failures.push("withheld: invented a number".into()); }
+    match student_assistant::refusal(&withheld) {
+        Some(text) => {
+            show("refusal", &text);
+            if text != "Anda tidak berhak melihat data keuangan mahasiswa tersebut." { failures.push(format!("refusal: unexpected wording {text:?}")); }
+        }
+        None => failures.push("refusal: nothing allowed but no fixed refusal".into()),
+    }
+
+    println!("an IPK and a fee, with only the IPK allowed (the model words the refusal of the rest)");
+    let mixed = student_data::load(&db, id, &blocked, only(true, true, false), None).await.expect("load");
+    assert!(mixed.academic.is_some() && mixed.finance.is_none() && mixed.withheld == vec!["finance"]);
+    assert!(student_assistant::refusal(&mixed).is_none(), "something was allowed, so the model answers");
+    let answer = model_answer(llm, kind, Other, "Berapa IPK dan biaya kuliah mahasiswa ini?", &mixed);
+    show("mixed", &answer);
+    if !answer.contains(&ipk_text) { failures.push(format!("mixed: {ipk_text} missing")); }
+    if !answer.to_lowercase().contains("berhak") { failures.push("mixed: does not say the fee is not allowed".into()); }
+    if answer.to_lowercase().contains("tidak mencantumkan") { failures.push("mixed: says the data lacks the fee instead of refusing".into()); }
 
     println!("personal data that was never recorded");
     let mut empty = None;
