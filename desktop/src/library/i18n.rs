@@ -144,6 +144,8 @@ messages! {
     NotAvailable => ("Tidak tersedia", "Not available"),
     EnrollFailed => ("Gagal mendaftar kelas.", "Failed to enroll class."),
     DropFailed => ("Gagal membatalkan kelas.", "Failed to drop class."),
+    Live => ("Langsung", "Live"),
+    Offline => ("Terputus", "Offline"),
     // menus
     StudentProfile => ("Dasbor & Profil", "Dashboard & Profile"),
     AcademicAdvisers => ("Dosen Pembimbing Akademik", "Academic Advisers"),

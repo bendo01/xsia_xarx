@@ -116,6 +116,19 @@ impl Render for EnrollmentView {
             format!("{}: {:.0} / {:.0}", Msg::Credits.text(lang), p.offerings.credits_taken, p.offerings.max_credits)
         });
         let locked = state.plan.as_ref().is_some_and(|p| p.offerings.locked);
+        let live = state.plan.is_some().then(|| {
+            let label = if state.live { Msg::Live } else { Msg::Offline };
+            let dot = div().size_2().rounded_full();
+            let dot = if state.live { dot.bg(gpui::green()) } else { dot.bg(colors.disabled) };
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .text_xs()
+                .text_color(colors.disabled)
+                .child(dot)
+                .child(label.text(lang))
+        });
 
         let mut body = div().id("enrollment-body").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap_4();
         if state.loading {
@@ -140,6 +153,7 @@ impl Render for EnrollmentView {
                     .gap_3()
                     .child(div().flex_1().children(credits))
                     .when(locked, |d| d.child(note(Msg::SemesterLocked.text(lang), &colors)))
+                    .children(live)
                     .child(refresh),
             )
             .children(state.failure_text(lang).map(|text| div().text_sm().text_color(gpui::red()).child(text)))

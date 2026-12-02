@@ -2,8 +2,9 @@
 //! `DELETE detail-activities/{id}` through the real router with its RBAC guard, as a real student user.
 //!
 //! Every semester in the database is locked, so the test adds an open semester of its own for the student (a copy of
-//! one of their semesters with the same unit activity) and enrolls only there. No real record is changed. Every
-//! scenario is checked and collected, then the semester and every course row on it are deleted, and only then does
+//! one of their semesters with the same unit activity) and enrolls only there, plus a copy of one offered class with
+//! no seats for the full-class rule. No real record is changed. Every scenario is checked and collected, then the
+//! semester, every course row on it and the class copy are deleted, and only then does
 //! the test fail if any check failed. When no suitable student is found it says so and passes.
 //! Run it with `cargo test --test enrollment_http_test -- --ignored --nocapture`. Student data is never printed.
 
@@ -266,8 +267,17 @@ async fn a_student_takes_and_drops_classes_end_to_end() {
     let sem = semester.id;
     println!("test semester created");
 
+    // A class of B's course with no seats at all: a copy of B with `max_member` 0
+    let mut full = b.0.clone();
+    full.id = Uuid::now_v7();
+    full.max_member = Some(0);
+    full.is_lock = Some(false);
+    full.feeder_id = None;
+    let full = teaches::ActiveModel::from(full).reset_all().insert(&db).await.expect("insert full class");
+    println!("full test class created");
+
     let mut run = Run { failures: vec![] };
-    scenarios(&db, &mut run, &student, &anonymous, &picked, sem, credit_a, credit_b).await;
+    scenarios(&db, &mut run, &student, &anonymous, &picked, sem, full.id, credit_a, credit_b).await;
 
     // ── Clean up, then report ─────────────────────────────────────────────────────────────────────────────────────────
     detail_activities::Entity::delete_many()
@@ -276,9 +286,13 @@ async fn a_student_takes_and_drops_classes_end_to_end() {
         .await
         .expect("delete test course rows");
     student_activities::Entity::delete_by_id(sem).exec(&db).await.expect("delete test semester");
+    teaches::Entity::delete_by_id(full.id).exec(&db).await.expect("delete full test class");
+    let left_class = teaches::Entity::find_by_id(full.id).count(&db).await.expect("count");
     let left_rows = detail_activities::Entity::find().filter(detail_activities::Column::ActivityId.eq(sem)).count(&db).await.expect("count");
     let left_semester = student_activities::Entity::find_by_id(sem).count(&db).await.expect("count");
-    run.check("cleanup", left_rows == 0 && left_semester == 0, || format!("{left_rows} course rows, {left_semester} semester left"));
+    run.check("cleanup", left_rows == 0 && left_semester == 0 && left_class == 0, || {
+        format!("{left_rows} course rows, {left_semester} semester, {left_class} class left")
+    });
 
     assert!(run.failures.is_empty(), "failed checks:\n{}", run.failures.join("\n"));
 }
@@ -291,6 +305,7 @@ async fn scenarios(
     anonymous: &Client<'_>,
     picked: &Picked,
     sem: Uuid,
+    full_class: Uuid,
     credit_a: f64,
     credit_b: f64,
 ) {
@@ -310,7 +325,7 @@ async fn scenarios(
             format!("locked {}, taken {}, max {}", list.locked, list.credits_taken, list.max_credits)
         });
         let listed: HashSet<Uuid> = list.offerings.iter().map(|o| o.teach_id).collect();
-        let expected: HashSet<Uuid> = picked.offered.iter().map(|c| c.0.id).collect();
+        let expected: HashSet<Uuid> = picked.offered.iter().map(|c| c.0.id).chain([full_class]).collect();
         run.check("the same classes the enrollment service offers", listed == expected, || {
             format!("{} listed, {} expected", listed.len(), expected.len())
         });
@@ -318,6 +333,13 @@ async fn scenarios(
             format!("A {:?}, B {:?}", block_of(&reply, a.0.id), block_of(&reply, b.0.id))
         });
     }
+
+    // A class with no free seat
+    run.check("a class without seats reads FULL", block_of(&reply, full_class) == Some(Some("FULL".into())), || {
+        format!("{:?}", block_of(&reply, full_class))
+    });
+    let reply_full = student.take_with(json!({ "activity_id": sem, "teach_id": full_class, "course_id": b.1.id })).await;
+    run.check("a full class cannot be taken", reply_full.status == 409 && reply_full.body.contains("full"), || reply_full.brief());
 
     // 12. A locked class among the offered ones (optional)
     match picked.offered.iter().find(|c| c.0.is_lock.unwrap_or(false)) {

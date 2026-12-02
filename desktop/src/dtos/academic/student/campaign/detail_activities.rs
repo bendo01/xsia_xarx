@@ -164,6 +164,33 @@ pub struct Offerings {
     pub offerings: Vec<Offering>,
 }
 
+/// What a live seat count did to the list
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeatUpdate {
+    /// Not a class on the list
+    Unknown,
+    Updated,
+    /// A full class has a free seat again. Another reason may now apply, so the list must be read again;
+    /// until then the class still reads full.
+    Recheck,
+}
+
+impl Offerings {
+    /// Applies a live seat count. A class that fills up reads full at once; nothing else is decided here.
+    pub fn seat_changed(&mut self, teach_id: &str, enrolled: u64, max: Option<i32>) -> SeatUpdate {
+        let Some(offering) = self.offerings.iter_mut().find(|o| o.teach_id == teach_id) else { return SeatUpdate::Unknown };
+        offering.enrolled_count = enrolled;
+        offering.max_member = max;
+        let full = max.is_some_and(|m| enrolled >= m.max(0) as u64);
+        match offering.block.as_deref() {
+            None if full => offering.block = Some("FULL".to_owned()),
+            Some("FULL") if !full => return SeatUpdate::Recheck,
+            _ => {}
+        }
+        SeatUpdate::Updated
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,5 +233,24 @@ mod tests {
         assert!(parsed.offerings[0].block.is_none());
         assert_eq!(block_message(parsed.offerings[1].block.as_deref().unwrap()), Msg::ClassFull);
         assert_eq!(block_message("SOMETHING_NEW"), Msg::NotAvailable);
+    }
+
+    #[test]
+    fn live_seat_counts_fill_a_class_but_never_free_one() {
+        let body = r#"{"locked":false,"max_credits":24.0,"credits_taken":0.0,"offerings":[
+            {"teach_id":"open","course_id":"c1","enrolled_count":1,"max_member":2,"block":null},
+            {"teach_id":"full","course_id":"c2","enrolled_count":2,"max_member":2,"block":"FULL"},
+            {"teach_id":"limit","course_id":"c3","enrolled_count":0,"max_member":2,"block":"CREDIT_LIMIT"}
+        ]}"#;
+        let mut list: Offerings = serde_json::from_str(body).unwrap();
+        let block = |list: &Offerings, i: usize| list.offerings[i].block.clone();
+
+        assert_eq!(list.seat_changed("open", 2, Some(2)), SeatUpdate::Updated);
+        assert_eq!((list.offerings[0].seats(), block(&list, 0)), ("2/2".to_owned(), Some("FULL".to_owned())));
+        assert_eq!(list.seat_changed("full", 1, Some(2)), SeatUpdate::Recheck);
+        assert_eq!((list.offerings[1].seats(), block(&list, 1)), ("1/2".to_owned(), Some("FULL".to_owned())));
+        assert_eq!(list.seat_changed("limit", 1, None), SeatUpdate::Updated);
+        assert_eq!((list.offerings[2].seats(), block(&list, 2)), ("1".to_owned(), Some("CREDIT_LIMIT".to_owned())));
+        assert_eq!(list.seat_changed("elsewhere", 5, None), SeatUpdate::Unknown);
     }
 }
