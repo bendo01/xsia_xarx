@@ -36,11 +36,28 @@ pub struct History {
     pub created_at: Option<String>,
 }
 
-/// A class the lecturer teaches
+/// A class the lecturer teaches, from the server's `LecturerAssignedTeachResponse`
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct AssignedTeach {
     #[serde(default)]
+    pub teach_id: String,
+    #[serde(default)]
     pub lecturer_id: String,
+    #[serde(default)]
+    pub teach_name: Option<String>,
+    #[serde(default)]
+    pub activity_name: Option<String>,
+    #[serde(default)]
+    pub course_code: Option<String>,
+    #[serde(default)]
+    pub course_name: Option<String>,
+    #[serde(default)]
+    pub class_name: Option<String>,
+    #[serde(default)]
+    pub class_alphabet_code: Option<String>,
+    /// The class belongs to the lecturer's homebase
+    #[serde(default)]
+    pub is_lecturer_home_base: bool,
     #[serde(default)]
     pub credit: f64,
     #[serde(default)]
@@ -57,11 +74,81 @@ pub struct AssignedTeach {
     pub academic_year_code: Option<i64>,
 }
 
+/// Sessions a class plans when it does not say
+const DEFAULT_SESSIONS: i64 = 16;
+
 impl AssignedTeach {
     /// The lecturer's own credit for the class, otherwise the course's
     pub fn credits(&self) -> f64 {
         if self.credit != 0.0 { self.credit } else { self.course_total_credit.unwrap_or(0.0) }
     }
+
+    /// The class name, otherwise its letter
+    pub fn class_label(&self) -> Option<String> {
+        let filled = |v: &Option<String>| v.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned);
+        filled(&self.class_name).or_else(|| filled(&self.class_alphabet_code))
+    }
+
+    /// Sessions held and planned
+    pub fn sessions(&self) -> (i64, i64) {
+        (self.realization, if self.planning > 0 { self.planning } else { DEFAULT_SESSIONS })
+    }
+
+    /// Sessions held, as a percentage of those planned (0 to 100); 0 when nothing is planned
+    pub fn progress(&self) -> i64 {
+        if self.planning <= 0 {
+            return 0;
+        }
+        ((self.realization as f64 / self.planning as f64) * 100.0).round().clamp(0.0, 100.0) as i64
+    }
+
+    fn matches(&self, query: &str) -> bool {
+        [&self.course_name, &self.course_code, &self.class_name, &self.class_alphabet_code, &self.teach_name, &self.activity_name, &self.academic_year_name]
+            .into_iter()
+            .flatten()
+            .any(|v| v.to_lowercase().contains(query))
+    }
+}
+
+/// An academic year to filter the classes by
+#[derive(Debug, Clone, PartialEq)]
+pub struct YearOption {
+    pub id: String,
+    pub name: Option<String>,
+    pub code: Option<i64>,
+}
+
+/// The academic years of `classes`, latest first. Follows `distinctYears` in `web_app/src/lib/lecturer-teach.ts`.
+pub fn distinct_years(classes: &[AssignedTeach]) -> Vec<YearOption> {
+    let mut years: Vec<YearOption> = Vec::new();
+    for class in classes {
+        let Some(id) = class.academic_year_id.as_deref() else { continue };
+        if years.iter().all(|y| y.id != id) {
+            let name = class.academic_year_name.clone().filter(|n| !n.trim().is_empty());
+            years.push(YearOption { id: id.to_owned(), name, code: class.academic_year_code });
+        }
+    }
+    years.sort_by(|a, b| b.code.unwrap_or(0).cmp(&a.code.unwrap_or(0)).then_with(|| a.name.cmp(&b.name)));
+    years
+}
+
+/// The classes matching `search` (any case, over course, class, activity and year) in `year` (all when `None`),
+/// latest year first, then by course name. Follows `filterTeaches` in `web_app/src/lib/lecturer-teach.ts`.
+pub fn filter_classes<'a>(classes: &'a [AssignedTeach], search: &str, year: Option<&str>) -> Vec<&'a AssignedTeach> {
+    let query = search.trim().to_lowercase();
+    let mut found: Vec<&AssignedTeach> = classes
+        .iter()
+        .filter(|c| query.is_empty() || c.matches(&query))
+        .filter(|c| year.is_none_or(|y| c.academic_year_id.as_deref() == Some(y)))
+        .collect();
+    found.sort_by(|a, b| {
+        b.academic_year_code
+            .unwrap_or(0)
+            .cmp(&a.academic_year_code.unwrap_or(0))
+            .then_with(|| b.academic_year_name.cmp(&a.academic_year_name))
+            .then_with(|| a.course_name.cmp(&b.course_name))
+    });
+    found
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -223,6 +310,33 @@ mod tests {
         assert_eq!((bare.unit(), bare.rank(), bare.status(), bare.contract()), (Some("Unit"), Some("Rank"), Some("S"), None));
         assert!(bare.yearly_load().is_empty());
         assert_eq!(bare.total_credits().to_string(), "0");
+    }
+
+    #[test]
+    fn classes_are_filtered_by_text_and_year_latest_first() {
+        let classes: Vec<AssignedTeach> = serde_json::from_str(
+            r#"[
+            {"teach_id":"t1","course_code":"TIF101","course_name":"Basis Data","class_name":"A","academic_year_id":"y1","academic_year_name":"2023 / 1","academic_year_code":20231,"planning":16,"realization":8},
+            {"teach_id":"t2","course_code":"TIF202","course_name":"Algoritma","class_name":null,"class_alphabet_code":"B","academic_year_id":"y2","academic_year_name":"2024 / 1","academic_year_code":20241,"planning":0,"realization":3},
+            {"teach_id":"t3","course_code":"TIF303","course_name":"Jaringan","class_name":"C","academic_year_id":"y2","academic_year_name":"2024 / 1","academic_year_code":20241,"planning":10,"realization":12},
+            {"teach_id":"t4","course_name":"Tanpa Tahun"}
+        ]"#,
+        )
+        .unwrap();
+        let ids = |found: Vec<&AssignedTeach>| found.iter().map(|c| c.teach_id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(filter_classes(&classes, "", None)), ["t2", "t3", "t1", "t4"]);
+        assert_eq!(ids(filter_classes(&classes, "  tif1 ", None)), ["t1"]);
+        assert_eq!(ids(filter_classes(&classes, "2024", None)), ["t2", "t3"]);
+        assert_eq!(ids(filter_classes(&classes, "", Some("y1"))), ["t1"]);
+        assert_eq!(ids(filter_classes(&classes, "jaringan", Some("y1"))), Vec::<String>::new());
+
+        let years = distinct_years(&classes);
+        assert_eq!(years.iter().map(|y| y.id.as_str()).collect::<Vec<_>>(), ["y2", "y1"]);
+
+        assert_eq!((classes[0].class_label().as_deref(), classes[1].class_label().as_deref(), classes[3].class_label()), (Some("A"), Some("B"), None));
+        assert_eq!((classes[0].sessions(), classes[0].progress()), ((8, 16), 50));
+        assert_eq!((classes[1].sessions(), classes[1].progress()), ((3, 16), 0), "nothing planned");
+        assert_eq!(classes[2].progress(), 100, "never above 100");
     }
 
     #[test]

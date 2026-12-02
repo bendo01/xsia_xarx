@@ -141,6 +141,16 @@ messages! {
     NoTeachingYears => ("Belum ada data penugasan perkuliahan dengan Tahun Akademik.", "There is no teaching assignment data with an Academic Year yet."),
     PlannedSessions => ("Sesi Terencana", "Planned Sessions"),
     RealizedSessions => ("Sesi Terealisasi", "Realized Sessions"),
+    // teaching classes
+    AssignedTeachingClasses => ("Kelas Pengajaran yang Ditugaskan", "Assigned Teaching Classes"),
+    SearchClass => ("Cari judul mata kuliah, kode mata kuliah (mis. TIF101), atau kelas...", "Search course title, course code (e.g. TIF101), or class..."),
+    AllAcademicYears => ("Semua Tahun Akademik", "All Academic Years"),
+    ClearFilters => ("Hapus Filter", "Clear Filters"),
+    NoTeachingClasses => ("Kelas Pengajaran Tidak Ditemukan", "No Teaching Classes Found"),
+    CourseCodeName => ("Kode & Nama Mata Kuliah", "Course Code & Name"),
+    ClassSection => ("Seksi Kelas", "Class Section"),
+    TeachingSessions => ("Sesi Mengajar", "Teaching Sessions"),
+    Homebase => ("Homebase", "Homebase"),
     // documents
     PrintKrs => ("Cetak KRS", "Print KRS"),
     PrintKhs => ("Cetak KHS", "Print KHS"),

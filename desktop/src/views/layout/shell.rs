@@ -6,6 +6,7 @@ use crate::controllers::academic::student::master::students::StudentController;
 use crate::library::i18n::Msg;
 use crate::models::navigation::{Screen, menu};
 use crate::views::academic::lecturer::master::lecturer_profile::lecturer_panel;
+use crate::views::academic::lecturer::master::teaching::TeachingView;
 use crate::views::academic::student::adviser::counsellors;
 use crate::views::academic::student::campaign::student_activities::ActivitiesView;
 use crate::views::academic::student::master::{student_profile::student_panel, students};
@@ -59,6 +60,7 @@ impl ShellView {
                 lecturer.update(cx, |l, cx| l.load(cx));
                 (Content::Lecturer(lecturer), Some(sub))
             }
+            Screen::LecturerTeaching => (Content::View(cx.new(|cx| TeachingView::new(app.clone(), cx)).into()), None),
             Screen::StudentActivities => (Content::View(cx.new(|cx| ActivitiesView::new(app.clone(), cx)).into()), None),
             Screen::StudentAdvisers => (Content::View(counsellors::advisers(app, cx)), None),
             Screen::StudentDirectory => (Content::View(students::admitted_students(app, cx)), None),
