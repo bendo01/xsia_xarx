@@ -131,6 +131,7 @@ pub async fn store(
 
         payload.validate().map_err(|e| StatusError::bad_request().brief(e.to_string()))?;
         ensure_detail_activity_open(db, &scope, payload.detail_activity_id).await?;
+        crate::services::grading::ensure_lecturer_may_grade_row(db, &scope, payload.detail_activity_id).await?;
 
         let now = Utc::now().naive_utc();
         let new_id = Uuid::new_v4();
@@ -200,6 +201,10 @@ pub async fn update(
             .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
             .ok_or_else(|| StatusError::not_found().brief("DetailActivityEvaluationComponent not found"))?;
         ensure_detail_activity_open(db, &scope, existing.detail_activity_id).await?;
+        crate::services::grading::ensure_lecturer_may_grade_row(db, &scope, existing.detail_activity_id).await?;
+        if let Some(moved_to) = payload.detail_activity_id.filter(|id| *id != existing.detail_activity_id) {
+            crate::services::grading::ensure_lecturer_may_grade_row(db, &scope, moved_to).await?;
+        }
 
         let now = Utc::now().naive_utc();
         let mut active_model = existing.into_active_model();
@@ -267,6 +272,7 @@ pub async fn delete(
             .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
             .ok_or_else(|| StatusError::not_found().brief("DetailActivityEvaluationComponent not found"))?;
         ensure_detail_activity_open(db, &scope, existing.detail_activity_id).await?;
+        crate::services::grading::ensure_lecturer_may_grade_row(db, &scope, existing.detail_activity_id).await?;
 
         let now = Utc::now().naive_utc();
         let mut active_model = existing.into_active_model();

@@ -643,6 +643,15 @@ pub async fn update(
             .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
             .ok_or_else(|| StatusError::not_found().brief("DetailActivity not found"))?;
 
+        // A lecturer grades only rows of a class they teach (an adviser does not grade an advisee's other courses),
+        // never changes a final grade and changes nothing but the grade.
+        if matches!(scope, DataScope::Lecturer(_)) {
+            crate::services::grading::ensure_lecturer_may_grade(db, &scope, &existing).await?;
+        }
+        if matches!(scope, DataScope::Lecturer(_)) && !lecturer_may_change(&payload) {
+            return Err(StatusError::forbidden().brief("A lecturer may change only the mark and grade, or make the grade final"));
+        }
+
         // Marks, grades and the course/class itself freeze with the class. Finalising a row
         // (`is_lock: true` alone) is not a content change and stays allowed.
         if update_changes_content(&payload) {
@@ -956,6 +965,19 @@ async fn class_details<C: ConnectionTrait>(db: &C, teach_ids: &[Uuid], class_cod
     Ok(ClassDetails { class_names, lecturers: lecturers_of, schedules: schedules_of })
 }
 
+/// What a lecturer may send: the mark, the grade, and `is_lock: true` to make it final.
+fn lecturer_may_change(p: &UpdateDetailActivityRequest) -> bool {
+    p.credit.is_none()
+        && p.course_id.is_none()
+        && p.activity_id.is_none()
+        && p.teach_id.is_none()
+        && p.feeder_id.is_none()
+        && p.name.is_none()
+        && p.feeder_grade_id.is_none()
+        && p.curiculum_detail_sequence.is_none()
+        && p.is_lock != Some(false)
+}
+
 /// Does this update change what the row records (marks, grade, credit, course, class, names), as
 /// opposed to only (un)locking it? Only content changes are frozen by the class lock.
 fn update_changes_content(p: &UpdateDetailActivityRequest) -> bool {
@@ -992,5 +1014,15 @@ mod class_lock_tests {
         assert!(update_changes_content(&UpdateDetailActivityRequest { mark: Some(80.0), ..only_lock() }));
         assert!(update_changes_content(&UpdateDetailActivityRequest { grade_id: Some(Uuid::nil()), ..only_lock() }));
         assert!(update_changes_content(&UpdateDetailActivityRequest { teach_id: Some(Uuid::nil()), ..only_lock() }));
+    }
+
+    #[test]
+    fn a_lecturer_changes_only_the_grade_and_never_reopens_it() {
+        assert!(lecturer_may_change(&only_lock()));
+        assert!(lecturer_may_change(&UpdateDetailActivityRequest { mark: Some(80.0), grade_id: Some(Uuid::nil()), is_lock: None, ..only_lock() }));
+        assert!(!lecturer_may_change(&UpdateDetailActivityRequest { is_lock: Some(false), ..only_lock() }), "reopening");
+        assert!(!lecturer_may_change(&UpdateDetailActivityRequest { credit: Some(6.0), ..only_lock() }));
+        assert!(!lecturer_may_change(&UpdateDetailActivityRequest { teach_id: Some(Uuid::nil()), ..only_lock() }));
+        assert!(!lecturer_may_change(&UpdateDetailActivityRequest { course_id: Some(Uuid::nil()), ..only_lock() }));
     }
 }

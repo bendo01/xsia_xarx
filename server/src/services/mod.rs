@@ -7,3 +7,4 @@ pub mod ai;
 pub mod compliance;
 pub mod class_lock;
 pub mod enrollment;
+pub mod grading;

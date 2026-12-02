@@ -135,6 +135,15 @@ impl ApiClient {
         read(req.send_json(body))
     }
 
+    /// `PUT {base}/{path}` with the token and a JSON body.
+    pub fn put_json<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, ApiError> {
+        let mut req = self.agent.put(format!("{}/{path}", self.base)).header("Accept", "application/json");
+        if let Some(token) = &self.token {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        read(req.send_json(body))
+    }
+
     /// `DELETE {base}/{path}` with the token.
     pub fn delete<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
         let mut req = self.agent.delete(format!("{}/{path}", self.base)).header("Accept", "application/json");

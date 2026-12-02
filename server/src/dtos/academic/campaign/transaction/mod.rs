@@ -2,6 +2,7 @@ pub mod activities;
 pub mod calendar_details;
 pub mod calendars;
 pub mod class_codes;
+pub mod grade_sheet;
 pub mod grades;
 pub mod schedules;
 pub mod teach_decrees;

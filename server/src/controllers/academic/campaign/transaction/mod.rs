@@ -5,6 +5,7 @@ pub mod activities;
 pub mod calendar_details;
 pub mod calendars;
 pub mod class_codes;
+pub mod grade_sheet;
 pub mod grades;
 pub mod schedules;
 pub mod teach_attendances;
@@ -195,6 +196,18 @@ pub fn router() -> Router {
                 .push(
                     Router::with_path("lecturer/{id}")
                         .get_named("academic.campaign.transaction.teaches.get_teaches_by_lecturer", teaches::get_teaches_by_lecturer),
+                )
+                // The grade sheet reuses existing permissions: reading a class, updating course rows and adding
+                // components
+                .push(
+                    Router::with_path("{id}/grade-sheet")
+                        .get_named("academic.campaign.transaction.teaches.show", grade_sheet::show)
+                        .put_named("academic.student.campaign.detail_activities.update", grade_sheet::save)
+                        .push(Router::with_path("lock").post_named("academic.student.campaign.detail_activities.update", grade_sheet::finalise))
+                        .push(
+                            Router::with_path("components")
+                                .post_named("academic.campaign.transaction.teach_evaluations.store", grade_sheet::seed_components),
+                        ),
                 )
                 .push(
                     Router::with_path("{id}")

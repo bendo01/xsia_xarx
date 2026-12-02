@@ -128,6 +128,8 @@ pub async fn store(
         payload.validate().map_err(|e| StatusError::bad_request().brief(e.to_string()))?;
         let scope = DataScope::resolve(db, depot).await?;
         ensure_teach_open(db, &scope, payload.teach_id).await?;
+        // Only the class's own lecturer (or staff of its unit) changes its components
+        crate::services::grading::ensure_components_editable(db, &scope, payload.teach_id).await?;
 
         let now = Utc::now().naive_utc();
         let new_id = Uuid::new_v4();
@@ -196,6 +198,10 @@ pub async fn update(
             .ok_or_else(|| StatusError::not_found().brief("TeachEvaluation not found"))?;
         let scope = DataScope::resolve(db, depot).await?;
         ensure_teach_open(db, &scope, existing.teach_id).await?;
+        crate::services::grading::ensure_components_editable(db, &scope, existing.teach_id).await?;
+        if payload.teach_id.is_some() && payload.teach_id != existing.teach_id {
+            crate::services::grading::ensure_components_editable(db, &scope, payload.teach_id).await?;
+        }
 
         let now = Utc::now().naive_utc();
         let mut active_model = existing.into_active_model();
@@ -264,6 +270,7 @@ pub async fn delete(
             .ok_or_else(|| StatusError::not_found().brief("TeachEvaluation not found"))?;
         let scope = DataScope::resolve(db, depot).await?;
         ensure_teach_open(db, &scope, existing.teach_id).await?;
+        crate::services::grading::ensure_components_editable(db, &scope, existing.teach_id).await?;
 
         let now = Utc::now().naive_utc();
         let mut active_model = existing.into_active_model();
