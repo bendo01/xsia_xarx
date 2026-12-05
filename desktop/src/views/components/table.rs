@@ -13,9 +13,14 @@ pub fn table(columns: &[Column], rows: Vec<Vec<String>>, colors: &Colors) -> Div
 
 /// Like [`table`], with an optional button at the end of each row.
 pub fn table_with_actions(columns: &[Column], rows: Vec<(Vec<String>, Option<AnyElement>)>, colors: &Colors) -> Div {
+    table_with_action_width(columns, rows, ACTION_WIDTH, colors)
+}
+
+/// Like [`table_with_actions`], for rows with several buttons.
+pub fn table_with_action_width(columns: &[Column], rows: Vec<(Vec<String>, Option<AnyElement>)>, width: f32, colors: &Colors) -> Div {
     let has_actions = rows.iter().any(|(_, action)| action.is_some());
     let header = columns.iter().map(|(title, _)| title.to_string()).collect();
-    let slot = |action: Option<AnyElement>| div().w(px(ACTION_WIDTH)).flex_none().children(action);
+    let slot = |action: Option<AnyElement>| div().w(px(width)).flex_none().children(action);
     div()
         .flex()
         .flex_col()

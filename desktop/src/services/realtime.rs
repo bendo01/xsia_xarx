@@ -25,6 +25,8 @@ pub enum FeedEvent {
     Seat { teach_id: String, enrolled: u64, max: Option<i32> },
     /// The student's own study plan changed, possibly on another device
     Plan,
+    /// A student's attendance in a meeting was marked, by the lecturer, a QR scan or another device
+    Attendance { meeting_id: String, student_id: String, attend_type_id: Option<String>, method: Option<String> },
     /// Connected or lost. A connection after a loss means events may have been missed.
     Live(bool),
 }
@@ -46,6 +48,18 @@ pub fn parse(raw: &str) -> Option<FeedEvent> {
         let teach_id = data.get("teach_id").and_then(Value::as_str).unwrap_or(id).to_owned();
         let max = data.get("max_member").and_then(Value::as_i64).and_then(|m| i32::try_from(m).ok());
         return Some(FeedEvent::Seat { teach_id, enrolled, max });
+    }
+    if let Some(id) = channel.strip_prefix("meeting:") {
+        if kind != Some("attendance_changed") {
+            return None;
+        }
+        let text = |key: &str| data.get(key).and_then(Value::as_str).map(str::to_owned);
+        return Some(FeedEvent::Attendance {
+            meeting_id: text("meeting_id").unwrap_or_else(|| id.to_owned()),
+            student_id: text("student_id")?,
+            attend_type_id: text("attend_type_id"),
+            method: text("method"),
+        });
     }
     (channel.starts_with("activity:") && kind == Some("detail_changed")).then_some(FeedEvent::Plan)
 }
@@ -72,7 +86,7 @@ impl Drop for Feed {
     }
 }
 
-/// Opens the feed for `channels` (`activity:<id>`, `teach:<id>`).
+/// Opens the feed for `channels` (`activity:<id>`, `teach:<id>`, `meeting:<id>`).
 pub fn open(api_base: &str, token: &str, channels: Vec<String>) -> (Feed, async_channel::Receiver<FeedEvent>) {
     let (tx, rx) = async_channel::unbounded();
     let stop = Arc::new(AtomicBool::new(false));
@@ -164,12 +178,24 @@ mod tests {
             r#"{"event":"subscribed","channel":"activity:a1","message":"ok"}"#,
             r#"{"event":"echo","text":"PONG"}"#,
             r#"{"event":"error","message":"Not authorized for channel 'teach:t9'"}"#,
-            r#"{"event":"message","channel":"meeting:m1","data":{"type":"attendance_changed"}}"#,
+            r#"{"event":"message","channel":"meeting:m1","data":{"type":"attendance_changed"}}"#, // no student
+            r#"{"event":"message","channel":"meeting:m1","data":{"type":"something_else","student_id":"s1"}}"#,
             r#"{"event":"message","channel":"teach:t1","data":{"type":"seat_changed"}}"#,
             "not json",
         ] {
             assert_eq!(parse(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn reads_attendance_marks_of_a_meeting() {
+        let marked = r#"{"event":"message","channel":"meeting:m1","data":{"type":"attendance_changed","meeting_id":"m1","student_id":"s1","attend_type_id":"a","method":"qr"}}"#;
+        assert_eq!(
+            parse(marked),
+            Some(FeedEvent::Attendance { meeting_id: "m1".into(), student_id: "s1".into(), attend_type_id: Some("a".into()), method: Some("qr".into()) })
+        );
+        let bare = r#"{"event":"message","channel":"meeting:m2","data":{"type":"attendance_changed","student_id":"s9"}}"#;
+        assert_eq!(parse(bare), Some(FeedEvent::Attendance { meeting_id: "m2".into(), student_id: "s9".into(), attend_type_id: None, method: None }));
     }
 
     #[test]

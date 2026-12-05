@@ -185,6 +185,7 @@ impl EnrollmentController {
                     self.reload_soon(cx);
                 }
             }
+            FeedEvent::Attendance { .. } => {}
             FeedEvent::Live(live) => {
                 self.state.live = live;
                 if !live {

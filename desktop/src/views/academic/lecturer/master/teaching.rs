@@ -1,16 +1,26 @@
 //! The classes the signed-in lecturer teaches, searchable and filtered by academic year.
-//! Mirrors `web_app/src/routes/lecturer/academic/campaign/transaction/teach/index.tsx`; attendance and grading follow.
+//! Mirrors `web_app/src/routes/lecturer/academic/campaign/transaction/teach/index.tsx`.
 
 use crate::controllers::AppController;
 use crate::controllers::academic::lecturer::master::lecturers::LecturerProfileController;
 use crate::dtos::academic::lecturer::{AssignedTeach, Lecturer, distinct_years, filter_classes};
 use crate::library::i18n::{Lang, Msg};
 use crate::views::components::helpers::column;
+use crate::views::academic::campaign::transaction::attendance::AttendanceView;
 use crate::views::academic::campaign::transaction::grade_sheet::GradeSheetView;
-use crate::views::components::table::{Column, table_with_actions};
+use crate::views::components::table::{Column, table_with_action_width};
 use crate::views::components::widgets::{button, note};
 use gpui::{AppContext, Context, Div, Entity, FontWeight, Subscription, Window, colors::Colors, div, prelude::*, rgb_to_hsla};
 use gpui_ce_elements::editable_text::{EditableTextState, StringStorage, actions::Enter, text_input};
+
+/// Room for the attendance and grade buttons of a row
+const ACTIONS_WIDTH: f32 = 190.;
+
+/// The screen of one class that replaces the list
+enum Open {
+    Grades(Entity<GradeSheetView>),
+    Attendance(Entity<AttendanceView>),
+}
 
 pub struct TeachingView {
     app: Entity<AppController>,
@@ -20,8 +30,8 @@ pub struct TeachingView {
     query: String,
     /// `None` for every academic year
     year: Option<String>,
-    /// The class being graded
-    grading: Option<Entity<GradeSheetView>>,
+    /// The class being graded or marked
+    open: Option<Open>,
     _subs: [Subscription; 2],
 }
 
@@ -55,7 +65,7 @@ impl TeachingView {
         let search = cx.new(|cx| EditableTextState::new(StringStorage::default(), cx));
         let subs = [cx.observe(&app, |_, _, cx| cx.notify()), cx.observe(&controller, |_, _, cx| cx.notify())];
         controller.update(cx, |c, cx| c.load(cx));
-        Self { app, controller, search, query: String::new(), year: None, grading: None, _subs: subs }
+        Self { app, controller, search, query: String::new(), year: None, open: None, _subs: subs }
     }
 
     fn submit(&mut self, cx: &mut Context<Self>) {
@@ -121,12 +131,18 @@ impl TeachingView {
 
     fn grade(&mut self, teach_id: String, cx: &mut Context<Self>) {
         let app = self.app.clone();
-        self.grading = Some(cx.new(|cx| GradeSheetView::new(app, teach_id, cx)));
+        self.open = Some(Open::Grades(cx.new(|cx| GradeSheetView::new(app, teach_id, cx))));
+        cx.notify();
+    }
+
+    fn attendance(&mut self, teach_id: String, cx: &mut Context<Self>) {
+        let app = self.app.clone();
+        self.open = Some(Open::Attendance(cx.new(|cx| AttendanceView::new(app, teach_id, cx))));
         cx.notify();
     }
 
     fn back(&mut self, cx: &mut Context<Self>) {
-        self.grading = None;
+        self.open = None;
         // the sessions and grades may have changed
         self.controller.update(cx, |c, cx| c.load(cx));
         cx.notify();
@@ -151,19 +167,29 @@ impl TeachingView {
             .flex_col()
             .gap_2()
             .child(note(summary, colors))
-            .child(table_with_actions(
+            .child(table_with_action_width(
                 &columns,
                 found
                     .into_iter()
                     .enumerate()
                     .map(|(i, class)| {
-                        let teach_id = class.teach_id.clone();
-                        let action = button(("grade-class", i), Msg::Grades.text(lang), true, colors)
-                            .on_click(cx.listener(move |this, _, _, cx| this.grade(teach_id.clone(), cx)))
+                        let (grade_id, attend_id) = (class.teach_id.clone(), class.teach_id.clone());
+                        let action = div()
+                            .flex()
+                            .gap_1()
+                            .child(
+                                button(("attend-class", i), Msg::Attendance.text(lang), true, colors)
+                                    .on_click(cx.listener(move |this, _, _, cx| this.attendance(attend_id.clone(), cx))),
+                            )
+                            .child(
+                                button(("grade-class", i), Msg::Grades.text(lang), true, colors)
+                                    .on_click(cx.listener(move |this, _, _, cx| this.grade(grade_id.clone(), cx))),
+                            )
                             .into_any_element();
                         (cells(class, lang), Some(action))
                     })
                     .collect(),
+                ACTIONS_WIDTH,
                 colors,
             ))
     }
@@ -175,9 +201,13 @@ impl Render for TeachingView {
         let lang = self.app.read(cx).lang;
         let state = self.controller.read(cx).state.clone();
         let panel = div().id("teaching-panel").size_full().overflow_y_scroll().flex().flex_col().gap_4();
-        if let Some(grading) = self.grading.clone() {
-            let back = button("grading-back", Msg::BackToClasses.text(lang), true, &colors).on_click(cx.listener(|this, _, _, cx| this.back(cx)));
-            return panel.child(div().flex().child(back)).child(div().flex_1().min_h_0().child(grading));
+        if let Some(open) = &self.open {
+            let back = button("class-back", Msg::BackToClasses.text(lang), true, &colors).on_click(cx.listener(|this, _, _, cx| this.back(cx)));
+            let screen = match open {
+                Open::Grades(view) => div().flex_1().min_h_0().child(view.clone()),
+                Open::Attendance(view) => div().flex_1().min_h_0().child(view.clone()),
+            };
+            return panel.child(div().flex().child(back)).child(screen);
         }
 
         if state.loading {
