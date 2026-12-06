@@ -3,7 +3,9 @@
 //! `web_app/src/routes/lecturer/academic/campaign/transaction/teach/[id]/attendance.tsx`; the server decides what is stored.
 
 use crate::controllers::AppController;
-use crate::controllers::academic::campaign::transaction::attendance::{AttendanceController, AttendanceState};
+use crate::controllers::academic::campaign::transaction::attendance::{AttendanceController, AttendanceState, print_endpoint};
+use crate::controllers::academic::student::campaign::student_activities::{PrintController, PrintState};
+use crate::library::files;
 use crate::dtos::academic::campaign::transaction::attendance::{AttendType, Meeting, QrToken, Roster, qr_modules};
 use crate::library::i18n::{Lang, Msg};
 use crate::views::components::widgets::{button, note};
@@ -43,15 +45,22 @@ fn method_text(method: Option<&str>, lang: Lang) -> &'static str {
 pub struct AttendanceView {
     app: Entity<AppController>,
     controller: Entity<AttendanceController>,
-    _subs: [Subscription; 2],
+    print: Entity<PrintController>,
+    teach_id: String,
+    _subs: [Subscription; 3],
 }
 
 impl AttendanceView {
     pub fn new(app: Entity<AppController>, teach_id: String, cx: &mut Context<Self>) -> Self {
-        let controller = cx.new(|_| AttendanceController::new(app.clone(), teach_id));
-        let subs = [cx.observe(&app, |_, _, cx| cx.notify()), cx.observe(&controller, |_, _, cx| cx.notify())];
+        let controller = cx.new(|_| AttendanceController::new(app.clone(), teach_id.clone()));
+        let print = cx.new(|_| PrintController::new(app.clone()));
+        let subs = [
+            cx.observe(&app, |_, _, cx| cx.notify()),
+            cx.observe(&controller, |_, _, cx| cx.notify()),
+            cx.observe(&print, |_, _, cx| cx.notify()),
+        ];
         controller.update(cx, |c, cx| c.load(cx));
-        Self { app, controller, _subs: subs }
+        Self { app, controller, print, teach_id, _subs: subs }
     }
 
     fn meetings(&self, state: &AttendanceState, lang: Lang, colors: &Colors, cx: &mut Context<Self>) -> Div {
@@ -122,6 +131,28 @@ impl AttendanceView {
             .when(editable, |d| d.child(mark_all).child(save))
     }
 
+    /// The two attendance sheets as PDF (blank to fill by hand, or as marked now) and how the last download went
+    fn sheets(&self, lang: Lang, colors: &Colors, cx: &mut Context<Self>) -> Div {
+        let state = self.print.read(cx).state.clone();
+        let idle = !matches!(state, PrintState::Working);
+        let mut row = div().flex().items_center().gap_2();
+        for (id, filled, label) in [("print-blank", false, Msg::PrintBlankSheet), ("print-filled", true, Msg::PrintFilledSheet)] {
+            let (print, endpoint) = (self.print.clone(), print_endpoint(&self.teach_id, filled));
+            let name = files::pdf_name(Msg::Attendance.text(Lang::En), &format!("{}_{}", &self.teach_id[..self.teach_id.len().min(8)], if filled { "filled" } else { "blank" }));
+            row = row.child(
+                button(id, label.text(lang), idle, colors)
+                    .when(idle, |d| d.on_click(move |_, _, cx| print.update(cx, |p, cx| p.download(endpoint.clone(), name.clone(), cx)))),
+            );
+        }
+        let status = match state {
+            PrintState::Idle => None,
+            PrintState::Working => Some(note(Msg::PreparingDocument.text(lang), colors)),
+            PrintState::Saved(path) => Some(note(format!("{} {}", Msg::SavedTo.text(lang), path.display()), colors)),
+            PrintState::Failed(error) => Some(div().text_sm().text_color(gpui::red()).child(error.text(lang))),
+        };
+        div().flex().flex_col().gap_1().child(row).children(status)
+    }
+
     /// The QR code of the current token, drawn module by module on a white square
     fn qr(&self, token: &QrToken, lang: Lang, colors: &Colors) -> Div {
         let Some(modules) = qr_modules(&token.token) else { return div() };
@@ -186,7 +217,7 @@ impl Render for AttendanceView {
                 )
             };
         }
-        let panel = panel.child(self.meetings(&state, lang, &colors, cx)).children(failure);
+        let panel = panel.child(self.meetings(&state, lang, &colors, cx)).child(self.sheets(lang, &colors, cx)).children(failure);
         let Some(roster) = state.roster.clone() else {
             return panel.child(note(Msg::Loading.text(lang), &colors));
         };

@@ -50,6 +50,11 @@ enum Outcome {
     QrClosed,
 }
 
+/// The attendance sheet of a class as PDF: blank to fill by hand, or filled with the marks so far
+pub fn print_endpoint(teach_id: &str, filled: bool) -> String {
+    format!("{ROOT}/teach-attendance-print/{teach_id}?filled={filled}")
+}
+
 fn meeting_path(meeting_id: &str, tail: &str) -> String {
     format!("{ROOT}/teach-meetings/{meeting_id}/{tail}")
 }
@@ -457,6 +462,12 @@ mod tests {
         assert_eq!(body(&requests[0]), json!({ "minutes": 15 }));
         assert!(requests[1].starts_with(&format!("GET {path} ")), "{}", requests[1]);
         assert!(requests[2].starts_with(&format!("DELETE {path} ")), "{}", requests[2]);
+    }
+
+    #[test]
+    fn the_sheet_is_asked_blank_or_filled() {
+        assert_eq!(print_endpoint("t1", false), "academic/campaign/transaction/teach-attendance-print/t1?filled=false");
+        assert!(print_endpoint("t1", true).ends_with("/t1?filled=true"));
     }
 
     #[test]

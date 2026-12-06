@@ -510,6 +510,14 @@ pub async fn index(
     let query: LecturerQuery = req.parse_queries().unwrap_or_default();
     let page = query.page.unwrap_or(1);
     let page_size = query.page_size.unwrap_or(10);
+    let scope = crate::services::auth::data_scope::DataScope::resolve(db, depot).await?;
+
+    // Asking for the lecturer records of one person is reading that person
+    if let Some(individual_id) = query.individual_id
+        && !crate::services::auth::person_scope::can_read_individual(db, depot, &scope, individual_id).await?
+    {
+        return Ok(Json(PaginatedLecturerResponse { data: Vec::new(), total: 0, page, page_size, total_pages: 0 }));
+    }
 
     let mut select = entity_mod::Entity::find().filter(entity_mod::Column::DeletedAt.is_null());
 
@@ -563,33 +571,52 @@ pub async fn index(
         }
         full_items
     } else {
-        items.into_iter().map(|item| LecturerResponse {
-            id: item.id,
-            code: item.code.clone(),
-            name: item.name,
-            individual_id: item.individual_id,
-            institution_id: item.institution_id.or(query.institution_id),
-            alternative_code: item.alternative_code,
-            accessor_number: item.accessor_number,
-            identification_number: item.identification_number,
-            status_id: item.status_id,
-            contract_id: item.contract_id,
-            rank_id: item.rank_id,
-            start_date: item.start_date,
-            end_date: item.end_date,
-            front_title: item.front_title,
-            last_title: item.last_title,
-            id_dosen: item.id_dosen,
-            group_id: item.group_id,
-            nuptk: item.nuptk,
-            created_at: item.created_at,
-            updated_at: item.updated_at,
-            deleted_at: item.deleted_at,
-            sync_at: item.sync_at,
-            created_by: item.created_by,
-            updated_by: item.updated_by,
-            ..Default::default()
-        }).collect()
+        // Names, codes and titles are for everyone who picks lecturers; the rest only for those who may read the lecturer
+        let readable = crate::services::auth::person_scope::readable_lecturer_ids(db, depot, &scope, &items).await?;
+        items
+            .into_iter()
+            .map(|item| {
+                let institution_id = item.institution_id.or(query.institution_id);
+                if !readable.contains(&item.id) {
+                    return LecturerResponse {
+                        id: item.id,
+                        code: item.code,
+                        name: item.name,
+                        institution_id,
+                        front_title: item.front_title,
+                        last_title: item.last_title,
+                        ..Default::default()
+                    };
+                }
+                LecturerResponse {
+                    id: item.id,
+                    code: item.code.clone(),
+                    name: item.name,
+                    individual_id: item.individual_id,
+                    institution_id,
+                    alternative_code: item.alternative_code,
+                    accessor_number: item.accessor_number,
+                    identification_number: item.identification_number,
+                    status_id: item.status_id,
+                    contract_id: item.contract_id,
+                    rank_id: item.rank_id,
+                    start_date: item.start_date,
+                    end_date: item.end_date,
+                    front_title: item.front_title,
+                    last_title: item.last_title,
+                    id_dosen: item.id_dosen,
+                    group_id: item.group_id,
+                    nuptk: item.nuptk,
+                    created_at: item.created_at,
+                    updated_at: item.updated_at,
+                    deleted_at: item.deleted_at,
+                    sync_at: item.sync_at,
+                    created_by: item.created_by,
+                    updated_by: item.updated_by,
+                    ..Default::default()
+                }
+            })
+            .collect()
     };
 
     Ok(Json(PaginatedLecturerResponse {

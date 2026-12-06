@@ -81,6 +81,20 @@ impl Caller<'_> {
         res.status_code.map_or(0, |s| s.as_u16())
     }
 
+    /// The rows of a list endpoint, if it answered 200
+    async fn rows(&self, path: &str) -> Option<Vec<serde_json::Value>> {
+        let mut request = TestClient::get(format!("{API}/{path}"));
+        if let Some(token) = &self.token {
+            request = request.add_header("authorization", format!("Bearer {token}"), true);
+        }
+        let mut res = request.send(self.service).await;
+        let body = res.take_string().await.ok()?;
+        if res.status_code.map_or(0, |s| s.as_u16()) != 200 {
+            return None;
+        }
+        serde_json::from_str::<serde_json::Value>(&body).ok()?.get("data")?.as_array().cloned()
+    }
+
     async fn person(&self, id: Uuid) -> u16 {
         self.status(&format!("person/master/individual/{id}")).await
     }
@@ -185,6 +199,29 @@ async fn people_are_read_only_within_the_callers_scope() {
                     expect(&mut run, "a lecturer cannot read another lecturer's person", me.person(ids[1]).await, 404).await;
                     let status = me.status(&format!("academic/lecturer/master/lecturers/{}/teach-lecture-chart", ids[0])).await;
                     run.check("a lecturer cannot read another lecturer's chart", status == 404 || status == 403, || format!("status {status}"));
+
+                    // the list keeps every name but only the caller's own personal fields
+                    match me.rows("academic/lecturer/master/lecturers?page_size=1000").await {
+                        Some(rows) => {
+                            let nil = Uuid::nil().to_string();
+                            let row = |id: Uuid| rows.iter().find(|r| r["id"] == id.to_string());
+                            run.check("the lecturer list still names another lecturer", row(ids[0]).is_some_and(|r| r["code"].is_string()), || "missing".into());
+                            run.check(
+                                "the lecturer list hides another lecturer's person and employment fields",
+                                row(ids[0]).is_some_and(|r| r["individual_id"] == nil.as_str() && r["nuptk"].is_null() && r["identification_number"].is_null()),
+                                || "personal fields present".into(),
+                            );
+                            run.check(
+                                "the lecturer list keeps a lecturer's own person",
+                                row(own_lecturer).is_some_and(|r| r["individual_id"] == own_person.to_string()),
+                                || "own person missing".into(),
+                            );
+                        }
+                        None => run.skip("lecturer list", "this role cannot list lecturers"),
+                    }
+                    if let Some(rows) = me.rows(&format!("academic/lecturer/master/lecturers?individual_id={}", ids[1])).await {
+                        run.check("another lecturer's records cannot be listed by their person", rows.is_empty(), || format!("{} rows", rows.len()));
+                    }
                 }
                 None => run.skip("another lecturer", "no second lecturer"),
             }

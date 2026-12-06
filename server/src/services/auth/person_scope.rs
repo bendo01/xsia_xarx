@@ -9,7 +9,12 @@
 //! - lecturers read the people of the students in their data scope (taught or advised);
 //! - students read only themselves.
 //!
+//! The lecturer list (`lecturers` index) keeps every lecturer's name, code and titles, since people pick lecturers by
+//! name. Their personal and employment fields stay only on the ones [`readable_lecturer_ids`] names.
+//!
 //! A record outside these rules answers "not found", like one that does not exist.
+
+use std::collections::HashSet;
 
 use salvo::prelude::*;
 use sea_orm::sea_query::Query;
@@ -142,4 +147,45 @@ pub async fn readable_lecturer<C: ConnectionTrait>(db: &C, depot: &Depot, id: Uu
         .ok_or_else(not_found)?;
     let scope = DataScope::resolve(db, depot).await?;
     if can_read_lecturer(db, depot, &scope, &lecturer).await? { Ok(lecturer) } else { Err(not_found()) }
+}
+
+/// Which of `lecturers` the caller may read in full, by the same rules as [`can_read_lecturer`], in one query per rule
+/// instead of one per row.
+pub async fn readable_lecturer_ids<C: ConnectionTrait>(
+    db: &C,
+    depot: &Depot,
+    scope: &DataScope,
+    lecturers: &[lecturers::Model],
+) -> Result<HashSet<Uuid>, StatusError> {
+    if reads_everyone(scope, depot) {
+        return Ok(lecturers.iter().map(|l| l.id).collect());
+    }
+    let own_person = own_individual(db, depot).await?;
+    let mut readable: HashSet<Uuid> = lecturers.iter().filter(|l| Some(l.individual_id) == own_person).map(|l| l.id).collect();
+    let ids: Vec<Uuid> = lecturers.iter().map(|l| l.id).collect();
+
+    if let Some(user_id) = auth_user_id(depot) {
+        let own_roles = role::Entity::find()
+            .filter(role::Column::UserId.eq(user_id))
+            .filter(role::Column::RoleableType.eq(LECTURER_ROLEABLE_TYPE))
+            .filter(role::Column::RoleableId.is_in(ids.iter().copied()))
+            .filter(role::Column::DeletedAt.is_null())
+            .all(db)
+            .await
+            .map_err(internal)?;
+        readable.extend(own_roles.into_iter().filter_map(|r| r.roleable_id));
+    }
+    if let DataScope::Units(unit_ids) = scope
+        && !unit_ids.is_empty()
+    {
+        let homebased = homebases::Entity::find()
+            .filter(homebases::Column::LecturerId.is_in(ids))
+            .filter(homebases::Column::UnitId.is_in(unit_ids.iter().copied()))
+            .filter(homebases::Column::DeletedAt.is_null())
+            .all(db)
+            .await
+            .map_err(internal)?;
+        readable.extend(homebased.into_iter().map(|h| h.lecturer_id));
+    }
+    Ok(readable)
 }

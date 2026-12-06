@@ -103,6 +103,20 @@ pub struct QrToken {
     pub expires_in: i64,
 }
 
+/// What a successful scan recorded
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct ScanResult {
+    #[serde(default)]
+    pub sequence: i32,
+    #[serde(default)]
+    pub attend_type: AttendType,
+}
+
+/// What a student pasted, as the token: the code is plain text, so only stray whitespace and line breaks are dropped.
+pub fn clean_token(pasted: &str) -> String {
+    pasted.split_whitespace().collect()
+}
+
 /// The QR modules, row by row, `true` where dark; `None` if the text cannot be encoded
 pub fn qr_modules(text: &str) -> Option<Vec<Vec<bool>>> {
     use qrcode::{Color, EcLevel, QrCode};
@@ -156,6 +170,18 @@ mod tests {
         assert_eq!(roster.entries[1].attend_type_id.as_deref(), Some("b"));
         roster.apply("nobody", Some("b".into()), None);
         assert_eq!(roster.entries.len(), 2);
+    }
+
+    #[test]
+    fn a_pasted_token_loses_stray_whitespace() {
+        assert_eq!(clean_token("  ab12\ncd34 \t"), "ab12cd34");
+        assert_eq!(clean_token(" \n"), "");
+    }
+
+    #[test]
+    fn a_scan_result_reads_the_meeting_and_the_mark() {
+        let result: ScanResult = serde_json::from_str(r#"{"meeting_id":"m","teach_id":"t","sequence":3,"attend_type":{"id":"a","code":1,"alphabet_code":"H","name":"Hadir"}}"#).unwrap();
+        assert_eq!((result.sequence, result.attend_type.label()), (3, "H"));
     }
 
     #[test]

@@ -197,6 +197,15 @@ messages! {
     QrOpenElsewhere => ("Sesi QR terbuka. Tampilkan kodenya untuk dipindai.", "A QR session is open. Show its code to be scanned."),
     SaveAttendanceFailed => ("Gagal menyimpan presensi.", "Failed to save attendance."),
     QrFailed => ("Gagal mengelola QR presensi.", "Failed to manage the attendance QR."),
+    PrintBlankSheet => ("Cetak lembar kosong", "Print blank sheet"),
+    PrintFilledSheet => ("Cetak lembar presensi", "Print attendance sheet"),
+    // scan attendance
+    ScanAttendance => ("Presensi QR", "QR Attendance"),
+    ScanIntro => ("Tempel kode yang ditampilkan dosen, lalu kirim. Kode berganti tiap setengah menit.", "Paste the code your lecturer shows, then send it. The code changes every half minute."),
+    ScanPlaceholder => ("Kode presensi", "Attendance code"),
+    ScanSend => ("Kirim", "Send"),
+    ScanRecorded => ("Presensi tercatat", "Attendance recorded"),
+    ScanFailed => ("Presensi gagal.", "Attendance failed."),
     // documents
     PrintKrs => ("Cetak KRS", "Print KRS"),
     PrintKhs => ("Cetak KHS", "Print KHS"),

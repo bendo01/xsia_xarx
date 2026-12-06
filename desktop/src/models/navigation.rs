@@ -21,6 +21,7 @@ screens! {
     StudentProfile => StudentProfile,
     StudentAdvisers => AcademicAdvisers,
     StudentActivities => AcademicActivities,
+    StudentAttendance => ScanAttendance,
     StudentDirectory => AdmittedStudents,
     LecturerProfile => LecturerProfile,
     LecturerTeaching => TeachingActivities,
@@ -70,7 +71,7 @@ screens! {
 pub fn menu(role: RoleKey) -> &'static [Screen] {
     use Screen::*;
     match role {
-        RoleKey::Student => &[StudentProfile, StudentAdvisers, StudentActivities, StudentDirectory, ChangePassword],
+        RoleKey::Student => &[StudentProfile, StudentAdvisers, StudentActivities, StudentAttendance, StudentDirectory, ChangePassword],
         RoleKey::Lecturer => &[LecturerProfile, LecturerTeaching, ChangePassword],
         RoleKey::CourseDepartment => &[
             DeptDashboard, DeptStudents, DeptStudentActivities, DeptLecturers, DeptCourses, DeptCurricula, DeptClassCodes,

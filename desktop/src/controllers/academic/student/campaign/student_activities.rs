@@ -112,18 +112,22 @@ impl PrintController {
     }
 
     pub fn print(&mut self, document: Document, activity_id: String, title: &str, cx: &mut Context<Self>) {
+        self.download(document.endpoint(&activity_id), files::pdf_name(document.short_name(), title), cx);
+    }
+
+    /// Downloads the PDF at `endpoint` and, once the server has answered, asks where to save it as `name`.
+    pub fn download(&mut self, endpoint: String, name: String, cx: &mut Context<Self>) {
         if matches!(self.state, PrintState::Working) {
             return;
         }
         let Some(token) = self.app.read(cx).session.as_ref().map(|s| s.token.clone()) else { return };
-        let name = files::pdf_name(document.short_name(), title);
         self.state = PrintState::Working;
         cx.notify();
 
         let app = self.app.clone();
         self.task = Some(cx.spawn(async move |this, cx| {
             // Download first: if the server refuses, no dialog appears
-            let downloaded = cx.background_spawn(async move { ApiClient::new().with_token(token).get_bytes(&document.endpoint(&activity_id)) }).await;
+            let downloaded = cx.background_spawn(async move { ApiClient::new().with_token(token).get_bytes(&endpoint) }).await;
             let outcome = match downloaded {
                 Err(error) if error.is_unauthorized() => {
                     app.update(cx, |app, cx| app.sign_out(cx));
