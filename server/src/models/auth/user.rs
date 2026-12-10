@@ -27,6 +27,8 @@ pub struct Model {
     pub email_verified_at: Option<DateTime>,
     pub magic_link_token: Option<String>,
     pub magic_link_expiration: Option<DateTime>,
+    pub telegram_id: Option<i64>,
+    pub telegram_linked_at: Option<DateTime>,
     pub created_at: DateTime,
     pub updated_at: DateTime,
     pub deleted_at: Option<DateTime>,
@@ -39,6 +41,5 @@ pub struct Model {
     #[sea_orm(has_many)]
     pub candidates: HasMany<crate::models::academic::candidate::master::candidates::Entity>,
 }
-
 
 impl ActiveModelBehavior for ActiveModel {}

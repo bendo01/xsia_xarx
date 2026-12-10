@@ -68,6 +68,8 @@ async fn create_user_account<C: sea_orm::ConnectionTrait>(
         email_verified_at: Set(Some(now)),
         magic_link_token: Set(None),
         magic_link_expiration: Set(None),
+        telegram_id: Set(None),
+        telegram_linked_at: Set(None),
         created_at: Set(now),
         updated_at: Set(now),
         deleted_at: Set(None),

@@ -27,39 +27,17 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .default(Expr::cust("uuid_generate_v7()")),
                     )
-                    .col(
-                        ColumnDef::new("name")
-                            .string_len(255)
-                            .not_null(),
-                    )
-                    .col(
-                        ColumnDef::new("email")
-                            .string_len(255)
-                            .not_null(),
-                    )
-                    .col(
-                        ColumnDef::new("email_verified_at")
-                            .date_time(),
-                    )
-                    .col(
-                        ColumnDef::new("password")
-                            .string_len(255)
-                            .not_null(),
-                    )
-                    .col(
-                        ColumnDef::new("remember_token")
-                            .string_len(100),
-                    )
+                    .col(ColumnDef::new("name").string_len(255).not_null())
+                    .col(ColumnDef::new("email").string_len(255).not_null())
+                    .col(ColumnDef::new("email_verified_at").date_time())
+                    .col(ColumnDef::new("password").string_len(255).not_null())
+                    .col(ColumnDef::new("remember_token").string_len(100))
                     .col(
                         ColumnDef::new("individual_id")
                             .uuid()
                             .default(Expr::cust("'00000000-0000-0000-0000-000000000000'::uuid")),
                     )
-                    .col(
-                        ColumnDef::new("is_active")
-                            .boolean()
-                            .default(true),
-                    )
+                    .col(ColumnDef::new("is_active").boolean().default(true))
                     .col(
                         ColumnDef::new("current_role_id")
                             .uuid()
@@ -70,34 +48,15 @@ impl MigrationTrait for Migration {
                             .uuid()
                             .default(Expr::cust("'00000000-0000-0000-0000-000000000000'::uuid")),
                     )
-                    .col(
-                        ColumnDef::new("api_key")
-                            .string(),
-                    )
-                    .col(
-                        ColumnDef::new("reset_token")
-                            .string(),
-                    )
-                    .col(
-                        ColumnDef::new("email_verification_token")
-                            .string(),
-                    )
-                    .col(
-                        ColumnDef::new("reset_sent_at")
-                            .date_time(),
-                    )
-                    .col(
-                        ColumnDef::new("email_verification_sent_at")
-                            .date_time(),
-                    )
-                    .col(
-                        ColumnDef::new("magic_link_token")
-                            .string(),
-                    )
-                    .col(
-                        ColumnDef::new("magic_link_expiration")
-                            .date_time(),
-                    )
+                    .col(ColumnDef::new("api_key").string())
+                    .col(ColumnDef::new("reset_token").string())
+                    .col(ColumnDef::new("email_verification_token").string())
+                    .col(ColumnDef::new("reset_sent_at").date_time())
+                    .col(ColumnDef::new("email_verification_sent_at").date_time())
+                    .col(ColumnDef::new("magic_link_token").string())
+                    .col(ColumnDef::new("magic_link_expiration").date_time())
+                    .col(ColumnDef::new("telegram_id").big_integer())
+                    .col(ColumnDef::new("telegram_linked_at").date_time())
                     .col(
                         ColumnDef::new("created_at")
                             .date_time()
@@ -108,14 +67,8 @@ impl MigrationTrait for Migration {
                             .date_time()
                             .default(Expr::cust("now()")),
                     )
-                    .col(
-                        ColumnDef::new("deleted_at")
-                            .date_time(),
-                    )
-                    .col(
-                        ColumnDef::new("sync_at")
-                            .date_time(),
-                    )
+                    .col(ColumnDef::new("deleted_at").date_time())
+                    .col(ColumnDef::new("sync_at").date_time())
                     .col(
                         ColumnDef::new("created_by")
                             .uuid()
@@ -133,7 +86,18 @@ impl MigrationTrait for Migration {
                     )
                     .to_owned(),
             )
-            .await
+            .await?;
+
+        manager
+            .get_connection()
+            .execute_unprepared(
+                "CREATE UNIQUE INDEX IF NOT EXISTS auth_users_telegram_id_unique \
+                 ON auth.users (telegram_id) \
+                 WHERE telegram_id IS NOT NULL AND deleted_at IS NULL",
+            )
+            .await?;
+
+        Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {

@@ -10,7 +10,7 @@ use std::fmt;
 use std::sync::Arc;
 use teloxide::prelude::*;
 use teloxide::types::{
-    ButtonRequest, KeyboardButton, KeyboardMarkup, KeyboardRemove, ParseMode, ReplyMarkup,
+    ButtonRequest, KeyboardButton, KeyboardMarkup, KeyboardRemove, ParseMode, ReplyMarkup, UserId,
 };
 use teloxide::utils::command::BotCommands;
 use teloxide::utils::html;
@@ -107,7 +107,7 @@ mod bot_commands {
         /// Minta token reset / pemulihan password (opsional: /reset email@domain.com)
         #[command(
             aliases = ["recovery", "recover", "forgot"],
-            description = "Minta token reset password (contoh: /reset email@kampus.ac.id)"
+            description = "Minta token reset password (contoh: /reset atau /reset email@kampus.ac.id)"
         )]
         Reset(String),
         /// Batalkan proses reset password yang sedang berlangsung
@@ -117,6 +117,11 @@ mod bot_commands {
 }
 
 pub use bot_commands::Command;
+
+fn telegram_user_id_to_i64(user_id: UserId) -> Option<i64> {
+    let id = i64::try_from(user_id.0).ok()?;
+    if id > 0 { Some(id) } else { None }
+}
 
 #[derive(Validate)]
 struct EmailInput<'a> {
@@ -176,11 +181,14 @@ pub struct PasswordResetOutcome {
     pub user_name: String,
     pub email: String,
     pub reset_token: String,
+    /// `true` when this verified request linked `auth.users.telegram_id` for the first time.
+    pub telegram_linked_now: bool,
 }
 
 #[derive(Debug)]
 pub enum TelegramRecoveryError {
-    /// Either the email does not exist or the verified phone number does not match the account.
+    /// Either the email does not exist, the verified phone number does not match, or the
+    /// Telegram account conflicts with an existing link.
     VerificationFailed,
     /// A reset token was issued too recently; the caller should wait before requesting another.
     Cooldown { retry_after_secs: i64 },
@@ -192,7 +200,7 @@ impl fmt::Display for TelegramRecoveryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::VerificationFailed => {
-                write!(f, "Email or Telegram phone number did not match an account")
+                write!(f, "Email or Telegram account verification failed")
             }
             Self::Cooldown { retry_after_secs } => {
                 write!(
@@ -220,15 +228,104 @@ impl From<sea_orm::DbErr> for TelegramRecoveryError {
     }
 }
 
+fn check_reset_cooldown(
+    reset_sent_at: Option<NaiveDateTime>,
+    now: NaiveDateTime,
+) -> Result<(), TelegramRecoveryError> {
+    if let Some(sent_at) = reset_sent_at {
+        let elapsed = now - sent_at;
+        let cooldown = Duration::seconds(RESET_COOLDOWN_SECONDS);
+        if elapsed >= Duration::zero() && elapsed < cooldown {
+            let secs = (cooldown - elapsed).num_seconds();
+            let remaining = if secs > 1 { secs } else { 1 };
+            return Err(TelegramRecoveryError::Cooldown {
+                retry_after_secs: remaining,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Finds an active (non-deleted) user whose `auth.users.telegram_id` matches `telegram_id`.
+pub async fn find_user_by_telegram_id<C: ConnectionTrait>(
+    db: &C,
+    telegram_id: i64,
+) -> Result<Option<user_entity::Model>, sea_orm::DbErr> {
+    if telegram_id <= 0 {
+        return Ok(None);
+    }
+
+    user_entity::Entity::find()
+        .filter(user_entity::Column::TelegramId.eq(telegram_id))
+        .filter(user_entity::Column::DeletedAt.is_null())
+        .one(db)
+        .await
+}
+
+async fn issue_reset_token<C: ConnectionTrait>(
+    db: &C,
+    existing: user_entity::Model,
+    link_telegram_id: Option<i64>,
+    now: NaiveDateTime,
+) -> Result<PasswordResetOutcome, TelegramRecoveryError> {
+    check_reset_cooldown(existing.reset_sent_at, now)?;
+
+    let reset_token = Uuid::new_v4().to_string();
+    let user_id = existing.id;
+    let user_name = existing.name.clone();
+    let user_email = existing.email.clone();
+
+    let mut active_model = existing.into_active_model();
+    active_model.reset_token = Set(Some(reset_token.clone()));
+    active_model.reset_sent_at = Set(Some(now));
+    active_model.updated_at = Set(now);
+
+    if let Some(tg_id) = link_telegram_id {
+        active_model.telegram_id = Set(Some(tg_id));
+        active_model.telegram_linked_at = Set(Some(now));
+    }
+
+    active_model.update(db).await?;
+
+    Ok(PasswordResetOutcome {
+        user_id,
+        user_name,
+        email: user_email,
+        reset_token,
+        telegram_linked_now: link_telegram_id.is_some(),
+    })
+}
+
+/// Issues a password reset token immediately when `telegram_id` is already linked to a user
+/// in `auth.users`. Returns `Ok(None)` if this Telegram account has not been linked yet.
+pub async fn request_password_reset_by_telegram_id<C: ConnectionTrait>(
+    db: &C,
+    telegram_id: i64,
+    now: NaiveDateTime,
+) -> Result<Option<PasswordResetOutcome>, TelegramRecoveryError> {
+    let Some(existing) = find_user_by_telegram_id(db, telegram_id).await? else {
+        return Ok(None);
+    };
+
+    let outcome = issue_reset_token(db, existing, None, now).await?;
+    Ok(Some(outcome))
+}
+
 /// Verifies that `email` belongs to an active user whose `contact_master.phones` records
-/// match the Telegram-verified `telegram_phone`, then generates and stores a 1-hour
-/// `reset_token` on `auth.users` compatible with `POST /api/v1/auth/reset-password`.
+/// match the Telegram-verified `telegram_phone`, binds `telegram_id` + `telegram_linked_at`
+/// on the first successful verification, and generates a 1-hour `reset_token` on `auth.users`
+/// compatible with `POST /api/v1/auth/reset-password`.
 pub async fn request_password_reset_by_telegram<C: ConnectionTrait>(
     db: &C,
     email: &str,
     telegram_phone: &str,
+    telegram_id: i64,
     now: NaiveDateTime,
 ) -> Result<PasswordResetOutcome, TelegramRecoveryError> {
+    if telegram_id <= 0 {
+        return Err(TelegramRecoveryError::VerificationFailed);
+    }
+
     let normalized_email =
         normalize_and_validate_email(email).ok_or(TelegramRecoveryError::VerificationFailed)?;
 
@@ -248,6 +345,14 @@ pub async fn request_password_reset_by_telegram<C: ConnectionTrait>(
         return Err(TelegramRecoveryError::VerificationFailed);
     };
 
+    // Never allow a different Telegram account to take over an already-linked user.
+    if existing
+        .telegram_id
+        .is_some_and(|bound_id| bound_id != telegram_id)
+    {
+        return Err(TelegramRecoveryError::VerificationFailed);
+    }
+
     let registered_phones = phone_entity::Entity::find()
         .filter(phone_entity::Column::PhoneableType.eq(owner_types::INDIVIDUAL))
         .filter(phone_entity::Column::PhoneableId.eq(existing.individual_id))
@@ -263,35 +368,26 @@ pub async fn request_password_reset_by_telegram<C: ConnectionTrait>(
         return Err(TelegramRecoveryError::VerificationFailed);
     }
 
-    if let Some(sent_at) = existing.reset_sent_at {
-        let elapsed = now - sent_at;
-        let cooldown = Duration::seconds(RESET_COOLDOWN_SECONDS);
-        if elapsed >= Duration::zero() && elapsed < cooldown {
-            let secs = (cooldown - elapsed).num_seconds();
-            let remaining = if secs > 1 { secs } else { 1 };
-            return Err(TelegramRecoveryError::Cooldown {
-                retry_after_secs: remaining,
-            });
+    check_reset_cooldown(existing.reset_sent_at, now)?;
+
+    let link_telegram_id = if existing.telegram_id.is_none() {
+        let already_linked_elsewhere = user_entity::Entity::find()
+            .filter(user_entity::Column::TelegramId.eq(telegram_id))
+            .filter(user_entity::Column::Id.ne(existing.id))
+            .filter(user_entity::Column::DeletedAt.is_null())
+            .one(db)
+            .await?;
+
+        if already_linked_elsewhere.is_some() {
+            return Err(TelegramRecoveryError::VerificationFailed);
         }
-    }
 
-    let reset_token = Uuid::new_v4().to_string();
-    let user_id = existing.id;
-    let user_name = existing.name.clone();
-    let user_email = existing.email.clone();
+        Some(telegram_id)
+    } else {
+        None
+    };
 
-    let mut active_model = existing.into_active_model();
-    active_model.reset_token = Set(Some(reset_token.clone()));
-    active_model.reset_sent_at = Set(Some(now));
-    active_model.updated_at = Set(now);
-    active_model.update(db).await?;
-
-    Ok(PasswordResetOutcome {
-        user_id,
-        user_name,
-        email: user_email,
-        reset_token,
-    })
+    issue_reset_token(db, existing, link_telegram_id, now).await
 }
 
 /// Builds the frontend password reset URL using the same path and query parameters as
@@ -318,6 +414,12 @@ pub fn format_reset_message(
     let escaped_token = html::escape(&outcome.reset_token);
     let escaped_url = html::escape(&reset_url);
 
+    let linked_notice = if outcome.telegram_linked_now {
+        "\n✅ Akun Telegram ini kini tertaut dengan akun Anda. Lain kali cukup kirim /reset langsung."
+    } else {
+        ""
+    };
+
     format!(
         "🔐 <b>Token Reset Password — {escaped_system}</b>\n\n\
         Halo <b>{escaped_name}</b>,\n\
@@ -327,7 +429,7 @@ pub fn format_reset_message(
         <b>Tautan Reset Password:</b>\n\
         <a href=\"{escaped_url}\">Buka Halaman Reset Password</a>\n\n\
         ⏱ Token ini hanya berlaku selama <b>1 jam</b>.\n\
-        ⚠️ Jangan bagikan token ini kepada siapa pun."
+        ⚠️ Jangan bagikan token ini kepada siapa pun.{linked_notice}"
     )
 }
 
@@ -344,6 +446,60 @@ fn contact_request_keyboard() -> ReplyMarkup {
 
 fn remove_keyboard() -> ReplyMarkup {
     ReplyMarkup::KeyboardRemove(KeyboardRemove::new())
+}
+
+async fn send_reset_outcome(
+    bot: &Bot,
+    ctx: &BotContext,
+    chat_id: ChatId,
+    outcome: &PasswordResetOutcome,
+) -> HandlerResult {
+    let email_cfg = EmailConfig::from_env();
+    let text = format_reset_message(outcome, &email_cfg.app_url, &email_cfg.system_name);
+
+    tracing::info!(
+        user_id = %outcome.user_id,
+        chat_id = %chat_id,
+        telegram_linked_now = outcome.telegram_linked_now,
+        "Issued password reset token via Telegram"
+    );
+
+    ctx.clear_state(chat_id).await;
+    bot.send_message(chat_id, text)
+        .parse_mode(ParseMode::Html)
+        .reply_markup(remove_keyboard())
+        .await?;
+
+    Ok(())
+}
+
+async fn send_cooldown_notice(
+    bot: &Bot,
+    ctx: &BotContext,
+    chat_id: ChatId,
+    retry_after_secs: i64,
+) -> HandlerResult {
+    ctx.clear_state(chat_id).await;
+    bot.send_message(
+        chat_id,
+        format!(
+            "⏳ Token reset password baru saja dibuat. Silakan tunggu {retry_after_secs} detik sebelum meminta token baru."
+        ),
+    )
+    .reply_markup(remove_keyboard())
+    .await?;
+    Ok(())
+}
+
+async fn send_server_error_notice(bot: &Bot, ctx: &BotContext, chat_id: ChatId) -> HandlerResult {
+    ctx.clear_state(chat_id).await;
+    bot.send_message(
+        chat_id,
+        "⚠️ Terjadi gangguan sementara pada server. Silakan coba lagi beberapa saat lagi.",
+    )
+    .reply_markup(remove_keyboard())
+    .await?;
+    Ok(())
 }
 
 async fn prompt_for_contact(
@@ -377,10 +533,42 @@ async fn prompt_for_contact(
     Ok(())
 }
 
-async fn handle_start(bot: &Bot, ctx: &BotContext, chat_id: ChatId) -> HandlerResult {
+async fn handle_start(bot: &Bot, ctx: &BotContext, msg: &Message) -> HandlerResult {
+    let chat_id = msg.chat.id;
     ctx.clear_state(chat_id).await;
     let system_name = EmailConfig::from_env().system_name;
     let escaped_system = html::escape(&system_name);
+
+    if let Some(tg_id) = msg
+        .from
+        .as_ref()
+        .and_then(|u| telegram_user_id_to_i64(u.id))
+    {
+        match find_user_by_telegram_id(&ctx.db, tg_id).await {
+            Ok(Some(linked_user)) => {
+                let escaped_name = html::escape(&linked_user.name);
+                let escaped_email = html::escape(&linked_user.email);
+                bot.send_message(
+                    chat_id,
+                    format!(
+                        "👋 Selamat datang kembali di Bot Pemulihan Password <b>{escaped_system}</b>, \
+                        <b>{escaped_name}</b>.\n\n\
+                        Akun Telegram Anda sudah tertaut dengan <code>{escaped_email}</code>.\n\
+                        Kirim perintah /reset kapan saja untuk langsung mendapatkan token reset password.\n\n\
+                        Gunakan /help untuk melihat semua perintah."
+                    ),
+                )
+                .parse_mode(ParseMode::Html)
+                .reply_markup(remove_keyboard())
+                .await?;
+                return Ok(());
+            }
+            Ok(None) => {}
+            Err(err) => {
+                tracing::warn!("Failed checking linked Telegram account on /start: {err}");
+            }
+        }
+    }
 
     bot.send_message(
         chat_id,
@@ -390,6 +578,8 @@ async fn handle_start(bot: &Bot, ctx: &BotContext, chat_id: ChatId) -> HandlerRe
             1. Kirim perintah /reset (atau <code>/reset email@anda.ac.id</code>)\n\
             2. Masukkan email akun yang terdaftar\n\
             3. Tekan tombol <b>{SHARE_CONTACT_BUTTON_LABEL}</b> untuk verifikasi kepemilikan nomor telepon\n\n\
+            Setelah verifikasi pertama berhasil, akun Telegram Anda akan tertaut otomatis sehingga \
+            permintaan /reset berikutnya langsung diproses tanpa perlu memasukkan email & nomor lagi.\n\n\
             Gunakan /help untuk melihat semua perintah."
         ),
     )
@@ -413,11 +603,35 @@ async fn handle_cancel(bot: &Bot, ctx: &BotContext, chat_id: ChatId) -> HandlerR
 async fn handle_reset_command(
     bot: &Bot,
     ctx: &BotContext,
-    chat_id: ChatId,
+    msg: &Message,
     email_arg: &str,
 ) -> HandlerResult {
+    let chat_id = msg.chat.id;
+    let sender_tg_id = msg
+        .from
+        .as_ref()
+        .and_then(|u| telegram_user_id_to_i64(u.id));
     let trimmed = email_arg.trim();
+
     if trimmed.is_empty() {
+        if let Some(tg_id) = sender_tg_id {
+            let now = Utc::now().naive_utc();
+            match request_password_reset_by_telegram_id(&ctx.db, tg_id, now).await {
+                Ok(Some(outcome)) => {
+                    return send_reset_outcome(bot, ctx, chat_id, &outcome).await;
+                }
+                Ok(None) => {}
+                Err(TelegramRecoveryError::Cooldown { retry_after_secs }) => {
+                    return send_cooldown_notice(bot, ctx, chat_id, retry_after_secs).await;
+                }
+                Err(TelegramRecoveryError::Database(err)) => {
+                    tracing::error!("Database error during linked Telegram password reset: {err}");
+                    return send_server_error_notice(bot, ctx, chat_id).await;
+                }
+                Err(TelegramRecoveryError::VerificationFailed) => {}
+            }
+        }
+
         ctx.set_state(chat_id, RecoveryState::AwaitingEmail).await;
         bot.send_message(
             chat_id,
@@ -429,20 +643,47 @@ async fn handle_reset_command(
         return Ok(());
     }
 
-    match normalize_and_validate_email(trimmed) {
-        Some(email) => prompt_for_contact(bot, ctx, chat_id, email).await,
-        None => {
-            ctx.set_state(chat_id, RecoveryState::AwaitingEmail).await;
-            bot.send_message(
-                chat_id,
-                "⚠️ Format email tidak valid. Silakan ketik ulang alamat email akun Anda yang benar (contoh: <code>nama@kampus.ac.id</code>).",
-            )
-            .parse_mode(ParseMode::Html)
-            .reply_markup(remove_keyboard())
-            .await?;
-            Ok(())
+    let Some(email) = normalize_and_validate_email(trimmed) else {
+        ctx.set_state(chat_id, RecoveryState::AwaitingEmail).await;
+        bot.send_message(
+            chat_id,
+            "⚠️ Format email tidak valid. Silakan ketik ulang alamat email akun Anda yang benar (contoh: <code>nama@kampus.ac.id</code>).",
+        )
+        .parse_mode(ParseMode::Html)
+        .reply_markup(remove_keyboard())
+        .await?;
+        return Ok(());
+    };
+
+    if let Some(tg_id) = sender_tg_id {
+        match find_user_by_telegram_id(&ctx.db, tg_id).await {
+            Ok(Some(linked_user)) if linked_user.email.eq_ignore_ascii_case(&email) => {
+                let now = Utc::now().naive_utc();
+                return match issue_reset_token(&ctx.db, linked_user, None, now).await {
+                    Ok(outcome) => send_reset_outcome(bot, ctx, chat_id, &outcome).await,
+                    Err(TelegramRecoveryError::Cooldown { retry_after_secs }) => {
+                        send_cooldown_notice(bot, ctx, chat_id, retry_after_secs).await
+                    }
+                    Err(TelegramRecoveryError::Database(err)) => {
+                        tracing::error!(
+                            "Database error during linked Telegram password reset: {err}"
+                        );
+                        send_server_error_notice(bot, ctx, chat_id).await
+                    }
+                    Err(TelegramRecoveryError::VerificationFailed) => {
+                        prompt_for_contact(bot, ctx, chat_id, email).await
+                    }
+                };
+            }
+            Ok(_) => {}
+            Err(err) => {
+                tracing::error!("Database error looking up linked Telegram user: {err}");
+                return send_server_error_notice(bot, ctx, chat_id).await;
+            }
         }
     }
+
+    prompt_for_contact(bot, ctx, chat_id, email).await
 }
 
 async fn handle_receive_email(bot: &Bot, ctx: &BotContext, msg: &Message) -> HandlerResult {
@@ -496,7 +737,8 @@ async fn handle_receive_contact(
     };
 
     let sender_id = msg.from.as_ref().map(|u| u.id);
-    if sender_id.is_none() || contact.user_id != sender_id {
+    let sender_tg_id = sender_id.and_then(telegram_user_id_to_i64);
+    if sender_id.is_none() || contact.user_id != sender_id || sender_tg_id.is_none() {
         tracing::warn!(
             chat_id = %msg.chat.id,
             "Rejected Telegram password reset attempt with mismatched contact user_id"
@@ -510,34 +752,20 @@ async fn handle_receive_contact(
         return Ok(());
     }
 
+    let telegram_id = sender_tg_id.expect("checked above");
     let now = Utc::now().naive_utc();
-    match request_password_reset_by_telegram(&ctx.db, email, &contact.phone_number, now).await {
-        Ok(outcome) => {
-            let email_cfg = EmailConfig::from_env();
-            let text = format_reset_message(&outcome, &email_cfg.app_url, &email_cfg.system_name);
-
-            tracing::info!(
-                user_id = %outcome.user_id,
-                chat_id = %msg.chat.id,
-                "Issued password reset token via Telegram"
-            );
-
-            ctx.clear_state(msg.chat.id).await;
-            bot.send_message(msg.chat.id, text)
-                .parse_mode(ParseMode::Html)
-                .reply_markup(remove_keyboard())
-                .await?;
-        }
+    match request_password_reset_by_telegram(
+        &ctx.db,
+        email,
+        &contact.phone_number,
+        telegram_id,
+        now,
+    )
+    .await
+    {
+        Ok(outcome) => send_reset_outcome(bot, ctx, msg.chat.id, &outcome).await?,
         Err(TelegramRecoveryError::Cooldown { retry_after_secs }) => {
-            ctx.clear_state(msg.chat.id).await;
-            bot.send_message(
-                msg.chat.id,
-                format!(
-                    "⏳ Token reset password baru saja dibuat. Silakan tunggu {retry_after_secs} detik sebelum meminta token baru."
-                ),
-            )
-            .reply_markup(remove_keyboard())
-            .await?;
+            send_cooldown_notice(bot, ctx, msg.chat.id, retry_after_secs).await?;
         }
         Err(TelegramRecoveryError::VerificationFailed) => {
             tracing::info!(
@@ -547,9 +775,9 @@ async fn handle_receive_contact(
             ctx.clear_state(msg.chat.id).await;
             bot.send_message(
                 msg.chat.id,
-                "❌ Email atau nomor telepon tidak cocok dengan data akun Anda.\n\n\
+                "❌ Email, nomor telepon, atau akun Telegram tidak cocok dengan data akun Anda.\n\n\
                 Pastikan Anda menggunakan email dan nomor Telegram yang terdaftar di sistem, \
-                atau hubungi administrator jika nomor telepon Anda belum terdaftar.\n\n\
+                atau hubungi administrator jika nomor telepon / tautan Telegram Anda perlu diperbarui.\n\n\
                 Kirim /reset untuk mencoba lagi.",
             )
             .reply_markup(remove_keyboard())
@@ -557,13 +785,7 @@ async fn handle_receive_contact(
         }
         Err(TelegramRecoveryError::Database(err)) => {
             tracing::error!("Database error during Telegram password reset: {err}");
-            ctx.clear_state(msg.chat.id).await;
-            bot.send_message(
-                msg.chat.id,
-                "⚠️ Terjadi gangguan sementara pada server. Silakan coba lagi beberapa saat lagi.",
-            )
-            .reply_markup(remove_keyboard())
-            .await?;
+            send_server_error_notice(bot, ctx, msg.chat.id).await?;
         }
     }
 
@@ -588,16 +810,14 @@ async fn handle_message(bot: Bot, msg: Message, ctx: Arc<BotContext>) -> Handler
 
     if let Some(cmd) = parsed_cmd {
         return match cmd {
-            Command::Start => handle_start(&bot, &ctx, msg.chat.id).await,
+            Command::Start => handle_start(&bot, &ctx, &msg).await,
             Command::Help => {
                 bot.send_message(msg.chat.id, Command::descriptions().to_string())
                     .await?;
                 Ok(())
             }
             Command::Cancel => handle_cancel(&bot, &ctx, msg.chat.id).await,
-            Command::Reset(email_arg) => {
-                handle_reset_command(&bot, &ctx, msg.chat.id, &email_arg).await
-            }
+            Command::Reset(email_arg) => handle_reset_command(&bot, &ctx, &msg, &email_arg).await,
         };
     }
 
