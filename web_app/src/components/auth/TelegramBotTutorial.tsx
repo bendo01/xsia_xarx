@@ -274,7 +274,7 @@ function TelegramChatPreview(props: { title: string; subtitle: string; messages:
         </a>
       </div>
 
-      <div class="p-4 space-y-2.5 max-h-[420px] overflow-y-auto">
+      <div class="p-4 space-y-2.5 max-h-105 overflow-y-auto">
         <For each={props.messages}>
           {(msg) => (
             <div class={['flex flex-col', msg.sender === 'user' ? 'items-end' : 'items-start']}>
@@ -289,7 +289,7 @@ function TelegramChatPreview(props: { title: string; subtitle: string; messages:
                 {msg.text}
               </div>
               <Show when={msg.showKeyboard}>
-                <div class="mt-1.5 w-full max-w-[260px] space-y-1.5 rounded-xs border border-sky-500/30 bg-sky-50/90 dark:bg-sky-950/50 p-2">
+                <div class="mt-1.5 w-full max-w-65 space-y-1.5 rounded-xs border border-sky-500/30 bg-sky-50/90 dark:bg-sky-950/50 p-2">
                   <div class="rounded-xs bg-sky-600 text-white text-center text-[11px] font-semibold py-1.5 px-2">
                     {TELEGRAM_SHARE_CONTACT_BUTTON}
                   </div>

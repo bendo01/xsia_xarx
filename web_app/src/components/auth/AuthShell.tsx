@@ -24,9 +24,9 @@ export default function AuthShell(props: {
   return (
     <div class="relative flex min-h-screen w-full select-none items-center justify-center overflow-hidden bg-neutral-50 px-4 py-8 dark:bg-[#0A0F1D]">
       <div class="pointer-events-none absolute inset-0 z-0 h-full w-full">
-        <div class="absolute -left-[10%] -top-[15%] h-[65%] w-[65%] rounded-xs bg-[#0d9488]/30 opacity-35 blur-[120px] dark:opacity-70" />
-        <div class="absolute -bottom-[20%] -left-[10%] h-[60%] w-[60%] rounded-xs bg-[#3b82f6]/25 opacity-30 blur-[120px] dark:opacity-60" />
-        <div class="absolute -bottom-[15%] -right-[10%] h-[65%] w-[65%] rounded-xs bg-[#10b981]/25 opacity-30 blur-[120px] dark:opacity-60" />
+        <div class="absolute left-[-10%] top-[-15%] h-[65%] w-[65%] rounded-xs bg-[#0d9488]/30 opacity-35 blur-[120px] dark:opacity-70" />
+        <div class="absolute bottom-[-20%] left-[-10%] h-[60%] w-[60%] rounded-xs bg-[#3b82f6]/25 opacity-30 blur-[120px] dark:opacity-60" />
+        <div class="absolute bottom-[-15%] right-[-10%] h-[65%] w-[65%] rounded-xs bg-[#10b981]/25 opacity-30 blur-[120px] dark:opacity-60" />
         <ParticleCanvas />
       </div>
 
