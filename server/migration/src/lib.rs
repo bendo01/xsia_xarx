@@ -3,7 +3,6 @@
 
 pub mod academic;
 pub mod ai;
-pub mod regulation;
 pub mod auth;
 pub mod building;
 pub mod compliance;
@@ -16,6 +15,7 @@ pub mod literate;
 pub mod location;
 pub mod person;
 pub mod preference;
+pub mod regulation;
 pub mod webhook;
 
 use sea_orm_migration::prelude::*;
@@ -310,6 +310,7 @@ impl MigratorTrait for Migrator {
             Box::new(academic::campaign::transaction::m20261111_100000_schema_academic_campaign_transaction_table_teach_meetings::Migration),
             Box::new(academic::campaign::transaction::m20261111_100100_schema_academic_campaign_transaction_table_teach_attendances::Migration),
             Box::new(general::reference::m20261122_100000_schema_general_reference_table_weekdays::Migration),
+            Box::new(preference::m20261210_120000_schema_preference_table_telegram_bots::Migration),
         ]
     }
 }

@@ -33,6 +33,7 @@ pub fn get_tasks() -> Vec<Box<dyn Task>> {
         Box::new(utilities::utility_09_add_feeder_credential::AddFeederCredentialTask),
         Box::new(utilities::utility_10_add_preference_mail_server::AddPreferenceMailServerTask),
         Box::new(utilities::utility_11_add_preference_openwa::AddPreferenceOpenWaTask),
+        Box::new(utilities::utility_18_add_preference_telegram::AddPreferenceTelegramTask),
         Box::new(utilities::utility_14_generate_webhook_secret::GenerateWebhookSecretTask),
         Box::new(utilities::utility_15_seed_weekdays::SeedWeekdaysTask),
         Box::new(utilities::utility_16_fix_schedule_weekdays::FixScheduleWeekdaysTask),

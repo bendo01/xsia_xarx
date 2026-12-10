@@ -6,6 +6,7 @@ use sea_orm::DatabaseConnection;
 use xsia_xarx::config::database::DatabaseConfig;
 use xsia_xarx::jobs::email::{init_email_queue, start_email_worker};
 use xsia_xarx::jobs::embedding::embed::{init_pdf_embedding_queue, start_pdf_embedding_worker};
+use xsia_xarx::services::messenger::telegram::start_telegram_bot;
 use xsia_xarx::{controllers, db};
 
 struct InjectDb(DatabaseConnection);
@@ -125,6 +126,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     start_pdf_embedding_worker(queue.clone(), db.clone());
     println!("PGMQ PDF embedding worker started");
+
+    start_telegram_bot(db.clone()).await;
 
     xsia_xarx::controllers::preference::application::apply_backend_preference(&db).await;
     if xsia_xarx::controllers::preference::application::is_llm_enabled(&db).await {
