@@ -1,6 +1,7 @@
+import { ArrowLeft } from '@lucide/solid';
 import { Title } from '@solidjs/meta';
-import { For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { For, Show } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 
 import LocaleToggle from '../../components/navigation/LocaleToggle';
@@ -161,7 +162,12 @@ function SectionHeading(props: { number: string; title: string; subtitle: string
 
 function Card(props: { children: JSX.Element; class?: string }) {
     return (
-        <div class={`bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-neutral-200 dark:border-slate-800 rounded-xs p-6 sm:p-8 shadow-xl ${props.class ?? ''}`}>
+        <div
+            class={[
+                'bg-white/80 dark:bg-slate-900/60 backdrop-blur-xl border border-neutral-200 dark:border-slate-800 rounded-xs p-6 sm:p-8 shadow-xl',
+                props.class,
+            ]}
+        >
             {props.children}
         </div>
     );
@@ -172,9 +178,29 @@ export default function CandidateAdmissionProcedure() {
     return (
         <div class="min-h-screen flex flex-col bg-neutral-50 dark:bg-[#0A0F1D] text-foreground selection:bg-emerald-500/30 selection:text-emerald-200">
             <Title>{`${t('au.prosedurPendaftaran')} - ${env.VITE_APP_NAME}`}</Title>
-            <header class="relative z-20 flex items-center justify-end gap-2 px-4 py-3">
-                <ThemeToggle />
-                <LocaleToggle />
+            <header class="sticky top-0 z-30 border-b border-neutral-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#0A0F1D]/80 backdrop-blur-xl">
+                <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 text-xs font-semibold">
+                        <a
+                            href="/"
+                            class="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                            <ArrowLeft class="size-3.5" />
+                            <span>{t('au.tgNavHome')}</span>
+                        </a>
+                        <span class="text-neutral-300 dark:text-slate-700" aria-hidden="true">/</span>
+                        <a
+                            href="/authentification/login_with_session"
+                            class="text-emerald-700 dark:text-emerald-400 hover:underline"
+                        >
+                            {t('au.tgNavLogin')}
+                        </a>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <ThemeToggle />
+                        <LocaleToggle />
+                    </div>
+                </div>
             </header>
 
             <main class="flex-1 relative overflow-hidden">
@@ -190,7 +216,9 @@ export default function CandidateAdmissionProcedure() {
                     <header class="flex flex-col items-center text-center">
                         <Show when={getInstitutionLogo()}>
                             {(logo) => (
-                                <img src={logo()} alt={t('au.logoInstitusi')} class="h-20 sm:h-24 w-auto object-contain mb-6 drop-shadow-[0_0_25px_rgba(16,185,129,0.35)]" />
+                                <a href="/" class="mb-6 inline-block transition-transform duration-200 hover:scale-105">
+                                    <img src={logo()} alt={t('au.logoInstitusi')} class="h-20 sm:h-24 w-auto object-contain drop-shadow-[0_0_25px_rgba(16,185,129,0.35)]" />
+                                </a>
                             )}
                         </Show>
                         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xs bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold tracking-wide uppercase mb-5">
@@ -419,8 +447,23 @@ export default function CandidateAdmissionProcedure() {
                         </a>
                     </section>
 
-                    <footer class="text-center pt-8 border-t border-neutral-200 dark:border-slate-800/80 text-xs text-neutral-500">
-                        {t('au.butuhBantuanHubungiPanitiaPenerimaanMahasiswa')}
+                    <footer class="pt-8 border-t border-neutral-200 dark:border-slate-800/80 text-center space-y-3 text-xs text-neutral-500">
+                        <p>{t('au.butuhBantuanHubungiPanitiaPenerimaanMahasiswa')}</p>
+                        <div class="flex flex-wrap items-center justify-center gap-4">
+                            <a
+                                href="/"
+                                class="inline-flex items-center gap-1.5 font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                            >
+                                <ArrowLeft class="size-3.5" />
+                                <span>{t('au.tgNavHome')}</span>
+                            </a>
+                            <a
+                                href="/authentification/login_with_session"
+                                class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                            >
+                                {t('au.tgNavLogin')}
+                            </a>
+                        </div>
                     </footer>
                 </article>
             </main>
