@@ -127,7 +127,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     start_pdf_embedding_worker(queue.clone(), db.clone());
     println!("PGMQ PDF embedding worker started");
 
-    start_telegram_bot(db.clone()).await;
+    start_telegram_bot(db.clone(), Some(queue.clone())).await;
 
     xsia_xarx::controllers::preference::application::apply_backend_preference(&db).await;
     if xsia_xarx::controllers::preference::application::is_llm_enabled(&db).await {

@@ -276,6 +276,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/authentification/telegram-bot-tutorial";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/authentification/telegram-bot-tutorial"), Extract<"default", keyof typeof import("./src/routes/authentification/telegram-bot-tutorial")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/authentification/verify";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/authentification/verify"), Extract<"default", keyof typeof import("./src/routes/authentification/verify")>>>;
@@ -2032,6 +2038,14 @@ declare module "virtual:file-routes" {
       id: "/authentification/login_with_session";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/authentification/login_with_session"), Extract<"default", keyof typeof import("./src/routes/authentification/login_with_session")>>>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
+      path: "/authentification/telegram-bot-tutorial";
+      id: "/authentification/telegram-bot-tutorial";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/authentification/telegram-bot-tutorial"), Extract<"default", keyof typeof import("./src/routes/authentification/telegram-bot-tutorial")>>>;
       $$route?: undefined;
       children?: undefined;
     },

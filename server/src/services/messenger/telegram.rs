@@ -1,8 +1,20 @@
+mod acquisition;
+
+pub use acquisition::{
+    AccountAcquisitionOutcome, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH,
+    STUDENT_POSITION_TYPE_NAME, STUDENT_ROLEABLE_TYPE, StudentAcquisitionCheck,
+    TelegramAcquisitionError, VerifiedStudent, acquire_student_account_by_telegram,
+    build_login_url, format_acquisition_success_message, format_existing_account_reset_message,
+    is_email_available, normalize_identifier, validate_acquisition_password,
+    verify_student_for_telegram_acquisition,
+};
+
 use chrono::{Duration, NaiveDateTime, Utc};
+use pgmq::PGMQueueExt;
 use sea_orm::sea_query::{Expr, ExprTrait, Func};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
-    IntoActiveModel, QueryFilter, Set,
+    IntoActiveModel, QueryFilter, Set, TransactionTrait,
 };
 use std::collections::HashMap;
 use std::error::Error;
@@ -19,14 +31,16 @@ use uuid::Uuid;
 use validator::Validate;
 
 use crate::config::email::EmailConfig;
+use crate::config::institution::CurrentInstitution;
 use crate::config::telegram::TelegramConfig;
+use crate::jobs::email as email_job;
 use crate::models::auth::user as user_entity;
 use crate::models::contact::master::{owner_types, phones as phone_entity};
 
 /// Minimum wait time between password reset token requests for the same account.
 pub const RESET_COOLDOWN_SECONDS: i64 = 60;
 
-/// Abandoned interactive recovery chats expire after 15 minutes.
+/// Abandoned interactive Telegram flows expire after 15 minutes.
 const SESSION_TTL_SECONDS: i64 = 15 * 60;
 
 const SHARE_CONTACT_BUTTON_LABEL: &str = "📱 Bagikan Nomor Telepon";
@@ -35,33 +49,60 @@ const CANCEL_BUTTON_LABEL: &str = "❌ Batal";
 type HandlerResult = Result<(), Box<dyn Error + Send + Sync>>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RecoveryState {
+pub enum BotState {
     AwaitingEmail,
-    AwaitingContact { email: String },
+    AwaitingContact {
+        email: String,
+    },
+    AwaitingAcquisitionNik,
+    AwaitingAcquisitionStudentCode {
+        nik: String,
+    },
+    AwaitingAcquisitionContact {
+        nik: String,
+        student_code: String,
+    },
+    AwaitingAcquisitionEmail {
+        nik: String,
+        student_code: String,
+        individual_name: String,
+        phone_number: String,
+    },
+    AwaitingAcquisitionPassword {
+        nik: String,
+        student_code: String,
+        individual_name: String,
+        phone_number: String,
+        email: String,
+    },
 }
+
+pub type RecoveryState = BotState;
 
 #[derive(Clone, Debug)]
 struct ChatSession {
-    state: RecoveryState,
+    state: BotState,
     updated_at: NaiveDateTime,
 }
 
 struct BotContext {
     db: DatabaseConnection,
+    queue: Option<PGMQueueExt>,
     bot_username: String,
     sessions: Mutex<HashMap<ChatId, ChatSession>>,
 }
 
 impl BotContext {
-    fn new(db: DatabaseConnection, bot_username: String) -> Self {
+    fn new(db: DatabaseConnection, queue: Option<PGMQueueExt>, bot_username: String) -> Self {
         Self {
             db,
+            queue,
             bot_username,
             sessions: Mutex::new(HashMap::new()),
         }
     }
 
-    async fn get_state(&self, chat_id: ChatId) -> Option<RecoveryState> {
+    async fn get_state(&self, chat_id: ChatId) -> Option<BotState> {
         let now = Utc::now().naive_utc();
         let ttl = Duration::seconds(SESSION_TTL_SECONDS);
         let mut sessions = self.sessions.lock().await;
@@ -69,7 +110,7 @@ impl BotContext {
         sessions.get(&chat_id).map(|s| s.state.clone())
     }
 
-    async fn set_state(&self, chat_id: ChatId, state: RecoveryState) {
+    async fn set_state(&self, chat_id: ChatId, state: BotState) {
         let now = Utc::now().naive_utc();
         let mut sessions = self.sessions.lock().await;
         sessions.insert(
@@ -91,11 +132,11 @@ impl BotContext {
 mod bot_commands {
     use teloxide::utils::command::BotCommands;
 
-    /// Supported commands for the Telegram password recovery bot.
+    /// Supported commands for the Telegram account services bot.
     #[derive(BotCommands, Clone, Debug)]
     #[command(
         rename_rule = "lowercase",
-        description = "Perintah yang tersedia untuk pemulihan kata sandi:"
+        description = "Perintah yang tersedia untuk layanan akun:"
     )]
     pub enum Command {
         /// Mulai bot dan lihat panduan penggunaan
@@ -104,13 +145,19 @@ mod bot_commands {
         /// Tampilkan bantuan perintah
         #[command(description = "Tampilkan daftar perintah")]
         Help,
+        /// Akuisisi / aktivasi akun mahasiswa menggunakan NIK dan NIM
+        #[command(
+            aliases = ["daftar", "claim", "acquire"],
+            description = "Akuisisi / aktivasi akun mahasiswa (verifikasi NIK & NIM)"
+        )]
+        Akuisisi,
         /// Minta token reset / pemulihan password (opsional: /reset email@domain.com)
         #[command(
             aliases = ["recovery", "recover", "forgot"],
             description = "Minta token reset password (contoh: /reset atau /reset email@kampus.ac.id)"
         )]
         Reset(String),
-        /// Batalkan proses reset password yang sedang berlangsung
+        /// Batalkan proses yang sedang berlangsung
         #[command(description = "Batalkan proses yang sedang berjalan")]
         Cancel,
     }
@@ -262,7 +309,7 @@ pub async fn find_user_by_telegram_id<C: ConnectionTrait>(
         .await
 }
 
-async fn issue_reset_token<C: ConnectionTrait>(
+pub(super) async fn issue_reset_token<C: ConnectionTrait>(
     db: &C,
     existing: user_entity::Model,
     link_telegram_id: Option<i64>,
@@ -448,6 +495,23 @@ fn remove_keyboard() -> ReplyMarkup {
     ReplyMarkup::KeyboardRemove(KeyboardRemove::new())
 }
 
+async fn resolve_current_institution_id(db: &DatabaseConnection) -> Option<Uuid> {
+    match CurrentInstitution::load(db).await {
+        Ok(inst) => Some(inst.id),
+        Err(err) => {
+            if let Ok(raw) = std::env::var("INSTITUTION_ID")
+                && let Ok(id) = Uuid::parse_str(raw.trim())
+            {
+                return Some(id);
+            }
+            tracing::warn!(
+                "Could not resolve current institution for Telegram acquisition ({err}); skipping institution_id check"
+            );
+            None
+        }
+    }
+}
+
 async fn send_reset_outcome(
     bot: &Bot,
     ctx: &BotContext,
@@ -462,6 +526,32 @@ async fn send_reset_outcome(
         chat_id = %chat_id,
         telegram_linked_now = outcome.telegram_linked_now,
         "Issued password reset token via Telegram"
+    );
+
+    ctx.clear_state(chat_id).await;
+    bot.send_message(chat_id, text)
+        .parse_mode(ParseMode::Html)
+        .reply_markup(remove_keyboard())
+        .await?;
+
+    Ok(())
+}
+
+async fn send_existing_account_reset_outcome(
+    bot: &Bot,
+    ctx: &BotContext,
+    chat_id: ChatId,
+    outcome: &PasswordResetOutcome,
+) -> HandlerResult {
+    let email_cfg = EmailConfig::from_env();
+    let text =
+        format_existing_account_reset_message(outcome, &email_cfg.app_url, &email_cfg.system_name);
+
+    tracing::info!(
+        user_id = %outcome.user_id,
+        chat_id = %chat_id,
+        telegram_linked_now = outcome.telegram_linked_now,
+        "Existing student account matched during Telegram acquisition; issued reset token"
     );
 
     ctx.clear_state(chat_id).await;
@@ -510,7 +600,7 @@ async fn prompt_for_contact(
 ) -> HandlerResult {
     ctx.set_state(
         chat_id,
-        RecoveryState::AwaitingContact {
+        BotState::AwaitingContact {
             email: email.clone(),
         },
     )
@@ -551,7 +641,7 @@ async fn handle_start(bot: &Bot, ctx: &BotContext, msg: &Message) -> HandlerResu
                 bot.send_message(
                     chat_id,
                     format!(
-                        "👋 Selamat datang kembali di Bot Pemulihan Password <b>{escaped_system}</b>, \
+                        "👋 Selamat datang kembali di Bot Layanan Akun <b>{escaped_system}</b>, \
                         <b>{escaped_name}</b>.\n\n\
                         Akun Telegram Anda sudah tertaut dengan <code>{escaped_email}</code>.\n\
                         Kirim perintah /reset kapan saja untuk langsung mendapatkan token reset password.\n\n\
@@ -573,13 +663,13 @@ async fn handle_start(bot: &Bot, ctx: &BotContext, msg: &Message) -> HandlerResu
     bot.send_message(
         chat_id,
         format!(
-            "👋 Selamat datang di Bot Pemulihan Password <b>{escaped_system}</b>.\n\n\
-            Anda dapat meminta token reset password akun Anda melalui bot ini dengan langkah berikut:\n\
-            1. Kirim perintah /reset (atau <code>/reset email@anda.ac.id</code>)\n\
-            2. Masukkan email akun yang terdaftar\n\
-            3. Tekan tombol <b>{SHARE_CONTACT_BUTTON_LABEL}</b> untuk verifikasi kepemilikan nomor telepon\n\n\
-            Setelah verifikasi pertama berhasil, akun Telegram Anda akan tertaut otomatis sehingga \
-            permintaan /reset berikutnya langsung diproses tanpa perlu memasukkan email & nomor lagi.\n\n\
+            "👋 Selamat datang di Bot Layanan Akun <b>{escaped_system}</b>.\n\n\
+            Layanan yang tersedia:\n\
+            • <b>Akuisisi Akun Mahasiswa</b> — kirim /akuisisi untuk mengaktifkan akun baru \
+            dengan verifikasi NIK, NIM, nomor Telegram, email, dan kata sandi.\n\
+            • <b>Pemulihan Kata Sandi</b> — kirim /reset (atau <code>/reset email@anda.ac.id</code>) \
+            untuk meminta token reset password.\n\n\
+            Setelah akun Telegram tertaut, permintaan /reset berikutnya langsung diproses otomatis.\n\n\
             Gunakan /help untuk melihat semua perintah."
         ),
     )
@@ -593,12 +683,567 @@ async fn handle_cancel(bot: &Bot, ctx: &BotContext, chat_id: ChatId) -> HandlerR
     ctx.clear_state(chat_id).await;
     bot.send_message(
         chat_id,
-        "Proses reset password dibatalkan. Kirim /reset kapan saja jika Anda ingin memulai lagi.",
+        "Proses dibatalkan. Kirim /akuisisi untuk akuisisi akun mahasiswa atau /reset untuk pemulihan kata sandi.",
     )
     .reply_markup(remove_keyboard())
     .await?;
     Ok(())
 }
+
+// ==============================================
+// Account Acquisition Flow (/akuisisi)
+// ==============================================
+
+async fn handle_akuisisi_command(bot: &Bot, ctx: &BotContext, msg: &Message) -> HandlerResult {
+    let chat_id = msg.chat.id;
+    let sender_tg_id = msg
+        .from
+        .as_ref()
+        .and_then(|u| telegram_user_id_to_i64(u.id));
+
+    if let Some(tg_id) = sender_tg_id {
+        match find_user_by_telegram_id(&ctx.db, tg_id).await {
+            Ok(Some(linked_user)) => {
+                ctx.clear_state(chat_id).await;
+                let escaped_name = html::escape(&linked_user.name);
+                let escaped_email = html::escape(&linked_user.email);
+                bot.send_message(
+                    chat_id,
+                    format!(
+                        "ℹ️ Akun Telegram Anda sudah tertaut dengan akun <b>{escaped_name}</b> \
+                        (<code>{escaped_email}</code>).\n\n\
+                        Anda tidak perlu melakukan akuisisi akun lagi. Kirim /reset jika Anda lupa kata sandi."
+                    ),
+                )
+                .parse_mode(ParseMode::Html)
+                .reply_markup(remove_keyboard())
+                .await?;
+                return Ok(());
+            }
+            Ok(None) => {}
+            Err(err) => {
+                tracing::error!("Database error checking linked user on /akuisisi: {err}");
+                return send_server_error_notice(bot, ctx, chat_id).await;
+            }
+        }
+    }
+
+    ctx.set_state(chat_id, BotState::AwaitingAcquisitionNik)
+        .await;
+    bot.send_message(
+        chat_id,
+        "🎓 <b>Akuisisi Akun Mahasiswa</b>\n\n\
+        Langkah 1 dari 5: silakan masukkan <b>NIK</b> (Nomor Induk Kependudukan) Anda yang terdaftar di sistem.\n\n\
+        Ketik /cancel untuk membatalkan.",
+    )
+    .parse_mode(ParseMode::Html)
+    .reply_markup(remove_keyboard())
+    .await?;
+    Ok(())
+}
+
+async fn handle_receive_acquisition_nik(
+    bot: &Bot,
+    ctx: &BotContext,
+    msg: &Message,
+) -> HandlerResult {
+    let Some(text) = msg.text() else {
+        bot.send_message(
+            msg.chat.id,
+            "Silakan kirim NIK Anda dalam bentuk teks biasa, atau ketik /cancel untuk membatalkan.",
+        )
+        .await?;
+        return Ok(());
+    };
+
+    if text.trim() == CANCEL_BUTTON_LABEL {
+        return handle_cancel(bot, ctx, msg.chat.id).await;
+    }
+
+    let Some(nik) = normalize_identifier(text) else {
+        bot.send_message(
+            msg.chat.id,
+            "⚠️ NIK tidak valid. Silakan ketik ulang NIK Anda, atau ketik /cancel untuk membatalkan.",
+        )
+        .await?;
+        return Ok(());
+    };
+
+    ctx.set_state(
+        msg.chat.id,
+        BotState::AwaitingAcquisitionStudentCode { nik },
+    )
+    .await;
+    bot.send_message(
+        msg.chat.id,
+        "Langkah 2 dari 5: silakan masukkan <b>NIM / Kode Mahasiswa</b> Anda.\n\n\
+        Ketik /cancel untuk membatalkan.",
+    )
+    .parse_mode(ParseMode::Html)
+    .reply_markup(remove_keyboard())
+    .await?;
+    Ok(())
+}
+
+async fn handle_receive_acquisition_student_code(
+    bot: &Bot,
+    ctx: &BotContext,
+    nik: String,
+    msg: &Message,
+) -> HandlerResult {
+    let Some(text) = msg.text() else {
+        bot.send_message(
+            msg.chat.id,
+            "Silakan kirim NIM / Kode Mahasiswa Anda dalam bentuk teks biasa, atau ketik /cancel untuk membatalkan.",
+        )
+        .await?;
+        return Ok(());
+    };
+
+    if text.trim() == CANCEL_BUTTON_LABEL {
+        return handle_cancel(bot, ctx, msg.chat.id).await;
+    }
+
+    let Some(student_code) = normalize_identifier(text) else {
+        bot.send_message(
+            msg.chat.id,
+            "⚠️ NIM / Kode Mahasiswa tidak valid. Silakan ketik ulang, atau ketik /cancel untuk membatalkan.",
+        )
+        .await?;
+        return Ok(());
+    };
+
+    ctx.set_state(
+        msg.chat.id,
+        BotState::AwaitingAcquisitionContact { nik, student_code },
+    )
+    .await;
+    bot.send_message(
+        msg.chat.id,
+        format!(
+            "Langkah 3 dari 5: silakan tekan tombol <b>\"{SHARE_CONTACT_BUTTON_LABEL}\"</b> di bawah \
+            untuk memverifikasi nomor telepon dan menautkan akun Telegram Anda.\n\n\
+            Ketik /cancel untuk membatalkan."
+        ),
+    )
+    .parse_mode(ParseMode::Html)
+    .reply_markup(contact_request_keyboard())
+    .await?;
+    Ok(())
+}
+
+async fn handle_receive_acquisition_contact(
+    bot: &Bot,
+    ctx: &BotContext,
+    nik: String,
+    student_code: String,
+    msg: &Message,
+) -> HandlerResult {
+    if msg.text().is_some_and(|t| t.trim() == CANCEL_BUTTON_LABEL) {
+        return handle_cancel(bot, ctx, msg.chat.id).await;
+    }
+
+    let Some(contact) = msg.contact() else {
+        bot.send_message(
+            msg.chat.id,
+            format!(
+                "⚠️ Mohon gunakan tombol <b>\"{SHARE_CONTACT_BUTTON_LABEL}\"</b> di bawah untuk verifikasi nomor telepon (bukan mengetik nomor secara manual), atau ketik /cancel untuk membatalkan."
+            ),
+        )
+        .parse_mode(ParseMode::Html)
+        .reply_markup(contact_request_keyboard())
+        .await?;
+        return Ok(());
+    };
+
+    let sender_id = msg.from.as_ref().map(|u| u.id);
+    let sender_tg_id = sender_id.and_then(telegram_user_id_to_i64);
+    if sender_id.is_none() || contact.user_id != sender_id || sender_tg_id.is_none() {
+        tracing::warn!(
+            chat_id = %msg.chat.id,
+            "Rejected Telegram account acquisition attempt with mismatched contact user_id"
+        );
+        bot.send_message(
+            msg.chat.id,
+            "⚠️ Anda harus membagikan nomor telepon akun Telegram Anda sendiri menggunakan tombol di bawah.",
+        )
+        .reply_markup(contact_request_keyboard())
+        .await?;
+        return Ok(());
+    }
+
+    let telegram_id = sender_tg_id.expect("checked above");
+    let institution_id = resolve_current_institution_id(&ctx.db).await;
+    let now = Utc::now().naive_utc();
+
+    match verify_student_for_telegram_acquisition(
+        &ctx.db,
+        &nik,
+        &student_code,
+        &contact.phone_number,
+        telegram_id,
+        institution_id,
+        now,
+    )
+    .await
+    {
+        Ok(StudentAcquisitionCheck::ReadyToCreate(verified)) => {
+            let escaped_name = html::escape(&verified.individual_name);
+            let escaped_nim = html::escape(&verified.student_code);
+            ctx.set_state(
+                msg.chat.id,
+                BotState::AwaitingAcquisitionEmail {
+                    nik,
+                    student_code: verified.student_code,
+                    individual_name: verified.individual_name,
+                    phone_number: verified.canonical_phone,
+                },
+            )
+            .await;
+
+            bot.send_message(
+                msg.chat.id,
+                format!(
+                    "✅ Data mahasiswa terverifikasi: <b>{escaped_name}</b> (NIM: <code>{escaped_nim}</code>).\n\n\
+                    Langkah 4 dari 5: silakan masukkan alamat <b>email aktif</b> yang akan digunakan untuk login.\n\n\
+                    Ketik /cancel untuk membatalkan."
+                ),
+            )
+            .parse_mode(ParseMode::Html)
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Ok(StudentAcquisitionCheck::ExistingAccountReset(outcome)) => {
+            send_existing_account_reset_outcome(bot, ctx, msg.chat.id, &outcome).await?;
+        }
+        Err(TelegramAcquisitionError::Cooldown { retry_after_secs }) => {
+            send_cooldown_notice(bot, ctx, msg.chat.id, retry_after_secs).await?;
+        }
+        Err(TelegramAcquisitionError::TelegramAlreadyLinked) => {
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(
+                msg.chat.id,
+                "ℹ️ Akun Telegram ini sudah tertaut dengan akun lain di sistem. Kirim /reset untuk pemulihan kata sandi atau hubungi administrator.",
+            )
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Err(TelegramAcquisitionError::AccountAlreadyExistsNotVerified) => {
+            tracing::info!(
+                chat_id = %msg.chat.id,
+                "Telegram acquisition stopped: individual already has an account and phone/telegram did not match"
+            );
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(
+                msg.chat.id,
+                "ℹ️ Akun Anda sudah terdaftar di sistem, namun nomor telepon Telegram ini tidak cocok dengan data akun Anda (atau akun sudah tertaut ke Telegram lain).\n\n\
+                Silakan gunakan perintah /reset dengan nomor Telegram yang terdaftar, atau hubungi administrator jika nomor telepon / tautan Telegram Anda perlu diperbarui.",
+            )
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Err(TelegramAcquisitionError::VerificationFailed) => {
+            tracing::info!(
+                chat_id = %msg.chat.id,
+                "Telegram account acquisition verification failed"
+            );
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(
+                msg.chat.id,
+                "❌ Data NIK dan NIM tidak ditemukan atau tidak cocok dengan data mahasiswa institusi ini.\n\n\
+                Pastikan NIK dan NIM yang Anda masukkan benar, lalu kirim /akuisisi untuk mencoba lagi.",
+            )
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Err(err) => {
+            tracing::error!("Error verifying student during Telegram account acquisition: {err}");
+            send_server_error_notice(bot, ctx, msg.chat.id).await?;
+        }
+    }
+
+    Ok(())
+}
+
+async fn handle_receive_acquisition_email(
+    bot: &Bot,
+    ctx: &BotContext,
+    nik: String,
+    student_code: String,
+    individual_name: String,
+    phone_number: String,
+    msg: &Message,
+) -> HandlerResult {
+    let Some(text) = msg.text() else {
+        bot.send_message(
+            msg.chat.id,
+            "Silakan kirim alamat email Anda dalam bentuk teks biasa, atau ketik /cancel untuk membatalkan.",
+        )
+        .await?;
+        return Ok(());
+    };
+
+    if text.trim() == CANCEL_BUTTON_LABEL {
+        return handle_cancel(bot, ctx, msg.chat.id).await;
+    }
+
+    let Some(email) = normalize_and_validate_email(text) else {
+        bot.send_message(
+            msg.chat.id,
+            "⚠️ Format email tidak valid. Silakan kirim alamat email yang benar (contoh: <code>nama@kampus.ac.id</code>), atau ketik /cancel untuk membatalkan.",
+        )
+        .parse_mode(ParseMode::Html)
+        .await?;
+        return Ok(());
+    };
+
+    match is_email_available(&ctx.db, &email).await {
+        Ok(true) => {
+            let escaped_email = html::escape(&email);
+            ctx.set_state(
+                msg.chat.id,
+                BotState::AwaitingAcquisitionPassword {
+                    nik,
+                    student_code,
+                    individual_name,
+                    phone_number,
+                    email,
+                },
+            )
+            .await;
+
+            bot.send_message(
+                msg.chat.id,
+                format!(
+                    "Email <code>{escaped_email}</code> tersedia.\n\n\
+                    Langkah 5 dari 5: silakan ketik <b>kata sandi baru</b> untuk akun Anda (minimal {MIN_PASSWORD_LENGTH} karakter).\n\
+                    🔒 Demi keamanan, bot akan mencoba menghapus pesan kata sandi Anda segera setelah diterima.\n\n\
+                    Ketik /cancel untuk membatalkan."
+                ),
+            )
+            .parse_mode(ParseMode::Html)
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Ok(false) => {
+            let escaped_email = html::escape(&email);
+            bot.send_message(
+                msg.chat.id,
+                format!(
+                    "⚠️ Email <code>{escaped_email}</code> sudah digunakan oleh akun lain. \
+                    Silakan masukkan alamat email lain, atau ketik /cancel untuk membatalkan."
+                ),
+            )
+            .parse_mode(ParseMode::Html)
+            .await?;
+        }
+        Err(err) => {
+            tracing::error!("Database error checking email availability during acquisition: {err}");
+            send_server_error_notice(bot, ctx, msg.chat.id).await?;
+        }
+    }
+
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn handle_receive_acquisition_password(
+    bot: &Bot,
+    ctx: &BotContext,
+    nik: String,
+    student_code: String,
+    individual_name: String,
+    phone_number: String,
+    email: String,
+    msg: &Message,
+) -> HandlerResult {
+    let Some(password) = msg.text() else {
+        bot.send_message(
+            msg.chat.id,
+            "Silakan kirim kata sandi Anda dalam bentuk teks biasa, atau ketik /cancel untuk membatalkan.",
+        )
+        .await?;
+        return Ok(());
+    };
+
+    if password.trim() == CANCEL_BUTTON_LABEL {
+        return handle_cancel(bot, ctx, msg.chat.id).await;
+    }
+
+    let password_msg_deleted = match bot.delete_message(msg.chat.id, msg.id).await {
+        Ok(_) => true,
+        Err(err) => {
+            tracing::debug!(
+                chat_id = %msg.chat.id,
+                "Could not delete user's password message in Telegram chat: {err}"
+            );
+            false
+        }
+    };
+
+    if let Err(reason) = validate_acquisition_password(password) {
+        bot.send_message(
+            msg.chat.id,
+            format!("⚠️ {reason} Silakan ketik ulang kata sandi Anda, atau ketik /cancel untuk membatalkan."),
+        )
+        .await?;
+        return Ok(());
+    }
+
+    let Some(telegram_id) = msg
+        .from
+        .as_ref()
+        .and_then(|u| telegram_user_id_to_i64(u.id))
+    else {
+        return send_server_error_notice(bot, ctx, msg.chat.id).await;
+    };
+
+    let institution_id = resolve_current_institution_id(&ctx.db).await;
+    let now = Utc::now().naive_utc();
+
+    let txn = match ctx.db.begin().await {
+        Ok(txn) => txn,
+        Err(err) => {
+            tracing::error!("Failed starting DB transaction for Telegram acquisition: {err}");
+            return send_server_error_notice(bot, ctx, msg.chat.id).await;
+        }
+    };
+
+    let result = acquire_student_account_by_telegram(
+        &txn,
+        &nik,
+        &student_code,
+        &email,
+        password,
+        &phone_number,
+        telegram_id,
+        institution_id,
+        now,
+    )
+    .await;
+
+    match result {
+        Ok(outcome) => {
+            if let Err(err) = txn.commit().await {
+                tracing::error!("Failed committing DB transaction for Telegram acquisition: {err}");
+                return send_server_error_notice(bot, ctx, msg.chat.id).await;
+            }
+
+            if let Some(queue) = &ctx.queue {
+                match crate::mailers::auth::account_created(&outcome.user_name, &outcome.email) {
+                    Ok(job) => {
+                        if let Err(err) = email_job::enqueue_email(queue, &job).await {
+                            tracing::warn!(
+                                user_id = %outcome.user_id,
+                                "Failed enqueueing account_created email after Telegram acquisition: {err}"
+                            );
+                        }
+                    }
+                    Err(err) => {
+                        tracing::warn!(
+                            user_id = %outcome.user_id,
+                            "Failed rendering account_created email after Telegram acquisition: {err}"
+                        );
+                    }
+                }
+            }
+
+            let email_cfg = EmailConfig::from_env();
+            let text = format_acquisition_success_message(
+                &outcome,
+                &email_cfg.app_url,
+                &email_cfg.system_name,
+                password_msg_deleted,
+            );
+
+            tracing::info!(
+                user_id = %outcome.user_id,
+                student_id = %outcome.student_id,
+                chat_id = %msg.chat.id,
+                phone_saved = outcome.phone_saved,
+                "Completed student account acquisition via Telegram"
+            );
+
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(msg.chat.id, text)
+                .parse_mode(ParseMode::Html)
+                .reply_markup(remove_keyboard())
+                .await?;
+        }
+        Err(TelegramAcquisitionError::EmailAlreadyInUse) => {
+            let _ = txn.rollback().await;
+            let escaped_email = html::escape(&email);
+            ctx.set_state(
+                msg.chat.id,
+                BotState::AwaitingAcquisitionEmail {
+                    nik,
+                    student_code,
+                    individual_name,
+                    phone_number,
+                },
+            )
+            .await;
+            bot.send_message(
+                msg.chat.id,
+                format!(
+                    "⚠️ Email <code>{escaped_email}</code> baru saja digunakan oleh akun lain. \
+                    Silakan masukkan alamat email lain, atau ketik /cancel untuk membatalkan."
+                ),
+            )
+            .parse_mode(ParseMode::Html)
+            .await?;
+        }
+        Err(TelegramAcquisitionError::InvalidPassword(reason)) => {
+            let _ = txn.rollback().await;
+            bot.send_message(
+                msg.chat.id,
+                format!("⚠️ {reason} Silakan ketik ulang kata sandi Anda, atau ketik /cancel untuk membatalkan."),
+            )
+            .await?;
+        }
+        Err(TelegramAcquisitionError::TelegramAlreadyLinked) => {
+            let _ = txn.rollback().await;
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(
+                msg.chat.id,
+                "ℹ️ Akun Telegram ini sudah tertaut dengan akun lain di sistem. Kirim /reset untuk pemulihan kata sandi atau hubungi administrator.",
+            )
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Err(TelegramAcquisitionError::AccountAlreadyExistsNotVerified) => {
+            let _ = txn.rollback().await;
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(
+                msg.chat.id,
+                "ℹ️ Akun Anda sudah terdaftar di sistem. Silakan gunakan perintah /reset untuk mengatur ulang kata sandi atau hubungi administrator.",
+            )
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Err(TelegramAcquisitionError::VerificationFailed) => {
+            let _ = txn.rollback().await;
+            ctx.clear_state(msg.chat.id).await;
+            bot.send_message(
+                msg.chat.id,
+                "❌ Verifikasi data mahasiswa gagal. Silakan kirim /akuisisi untuk mencoba lagi.",
+            )
+            .reply_markup(remove_keyboard())
+            .await?;
+        }
+        Err(err) => {
+            let _ = txn.rollback().await;
+            tracing::error!("Error completing student account acquisition via Telegram: {err}");
+            send_server_error_notice(bot, ctx, msg.chat.id).await?;
+        }
+    }
+
+    Ok(())
+}
+
+// ==============================================
+// Password Reset Flow (/reset)
+// ==============================================
 
 async fn handle_reset_command(
     bot: &Bot,
@@ -632,7 +1277,7 @@ async fn handle_reset_command(
             }
         }
 
-        ctx.set_state(chat_id, RecoveryState::AwaitingEmail).await;
+        ctx.set_state(chat_id, BotState::AwaitingEmail).await;
         bot.send_message(
             chat_id,
             "Silakan masukkan alamat <b>email</b> akun Anda yang terdaftar.\n\nKetik /cancel untuk membatalkan.",
@@ -644,7 +1289,7 @@ async fn handle_reset_command(
     }
 
     let Some(email) = normalize_and_validate_email(trimmed) else {
-        ctx.set_state(chat_id, RecoveryState::AwaitingEmail).await;
+        ctx.set_state(chat_id, BotState::AwaitingEmail).await;
         bot.send_message(
             chat_id,
             "⚠️ Format email tidak valid. Silakan ketik ulang alamat email akun Anda yang benar (contoh: <code>nama@kampus.ac.id</code>).",
@@ -801,7 +1446,7 @@ async fn handle_message(bot: Bot, msg: Message, ctx: Arc<BotContext>) -> Handler
         if parsed_cmd.is_some() {
             bot.send_message(
                 msg.chat.id,
-                "🔒 Untuk menjaga keamanan akun Anda, silakan kirim pesan pribadi (DM) langsung ke bot ini dan gunakan perintah /reset.",
+                "🔒 Untuk menjaga keamanan akun Anda, silakan kirim pesan pribadi (DM) langsung ke bot ini dan gunakan perintah /akuisisi atau /reset.",
             )
             .await?;
         }
@@ -817,19 +1462,65 @@ async fn handle_message(bot: Bot, msg: Message, ctx: Arc<BotContext>) -> Handler
                 Ok(())
             }
             Command::Cancel => handle_cancel(&bot, &ctx, msg.chat.id).await,
+            Command::Akuisisi => handle_akuisisi_command(&bot, &ctx, &msg).await,
             Command::Reset(email_arg) => handle_reset_command(&bot, &ctx, &msg, &email_arg).await,
         };
     }
 
     match ctx.get_state(msg.chat.id).await {
-        Some(RecoveryState::AwaitingEmail) => handle_receive_email(&bot, &ctx, &msg).await,
-        Some(RecoveryState::AwaitingContact { email }) => {
+        Some(BotState::AwaitingEmail) => handle_receive_email(&bot, &ctx, &msg).await,
+        Some(BotState::AwaitingContact { email }) => {
             handle_receive_contact(&bot, &ctx, &email, &msg).await
+        }
+        Some(BotState::AwaitingAcquisitionNik) => {
+            handle_receive_acquisition_nik(&bot, &ctx, &msg).await
+        }
+        Some(BotState::AwaitingAcquisitionStudentCode { nik }) => {
+            handle_receive_acquisition_student_code(&bot, &ctx, nik, &msg).await
+        }
+        Some(BotState::AwaitingAcquisitionContact { nik, student_code }) => {
+            handle_receive_acquisition_contact(&bot, &ctx, nik, student_code, &msg).await
+        }
+        Some(BotState::AwaitingAcquisitionEmail {
+            nik,
+            student_code,
+            individual_name,
+            phone_number,
+        }) => {
+            handle_receive_acquisition_email(
+                &bot,
+                &ctx,
+                nik,
+                student_code,
+                individual_name,
+                phone_number,
+                &msg,
+            )
+            .await
+        }
+        Some(BotState::AwaitingAcquisitionPassword {
+            nik,
+            student_code,
+            individual_name,
+            phone_number,
+            email,
+        }) => {
+            handle_receive_acquisition_password(
+                &bot,
+                &ctx,
+                nik,
+                student_code,
+                individual_name,
+                phone_number,
+                email,
+                &msg,
+            )
+            .await
         }
         None => {
             bot.send_message(
                 msg.chat.id,
-                "Kirim /reset untuk meminta token reset password, atau /help untuk melihat daftar perintah.",
+                "Kirim /akuisisi untuk akuisisi akun mahasiswa, /reset untuk pemulihan kata sandi, atau /help untuk melihat daftar perintah.",
             )
             .await?;
             Ok(())
@@ -840,7 +1531,7 @@ async fn handle_message(bot: Bot, msg: Message, ctx: Arc<BotContext>) -> Handler
 /// Loads the Telegram bot configuration from `preference.telegram_bots` (falling back to
 /// `TELOXIDE_TOKEN` / `TELEGRAM_BOT_TOKEN`) and, if configured, spawns the teloxide
 /// long-polling dispatcher in a background Tokio task.
-pub async fn start_telegram_bot(db: DatabaseConnection) {
+pub async fn start_telegram_bot(db: DatabaseConnection, queue: Option<PGMQueueExt>) {
     let config = TelegramConfig::load_or_env(&db).await;
     if !config.is_configured() {
         println!(
@@ -874,10 +1565,10 @@ pub async fn start_telegram_bot(db: DatabaseConnection) {
             tracing::warn!("Failed to register Telegram bot commands: {err}");
         }
 
-        let ctx = Arc::new(BotContext::new(db, bot_username));
+        let ctx = Arc::new(BotContext::new(db, queue, bot_username));
         let handler = Update::filter_message().endpoint(handle_message);
 
-        tracing::info!("Starting Telegram password recovery bot ({task_label}) via long polling");
+        tracing::info!("Starting Telegram account bot ({task_label}) via long polling");
 
         Dispatcher::builder(bot, handler)
             .dependencies(dptree::deps![ctx])
@@ -888,8 +1579,8 @@ pub async fn start_telegram_bot(db: DatabaseConnection) {
             .dispatch()
             .await;
 
-        tracing::warn!("Telegram password recovery bot dispatcher stopped ({task_label})");
+        tracing::warn!("Telegram account bot dispatcher stopped ({task_label})");
     });
 
-    println!("Telegram password recovery bot started ({label})");
+    println!("Telegram account bot started ({label})");
 }

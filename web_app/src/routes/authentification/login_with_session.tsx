@@ -7,6 +7,7 @@ import AuthShell from '../../components/auth/AuthShell';
 import { AuthAlert, AuthField, SubmitButton } from '../../components/auth/fields';
 import { t } from '../../i18n';
 import { signInAction } from '../../lib/auth';
+import { TELEGRAM_TUTORIAL_PATH } from '../../lib/telegram-bot';
 
 export default function LoginWithSession() {
   const [search] = useSearchParams();
@@ -25,7 +26,14 @@ export default function LoginWithSession() {
       badge={t('auth.sessionLogin.title')}
       title={t('auth.sessionLogin.title')}
       subtitle={t('auth.sessionLogin.subtitle')}
-      footer={<span />}
+      footer={
+        <a
+          href={TELEGRAM_TUTORIAL_PATH}
+          class="text-sky-700 transition-colors hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300"
+        >
+          {t('au.tgBannerLink')}
+        </a>
+      }
     >
       <Title>{`${t('auth.sessionLogin.title')} - ${env.VITE_APP_NAME}`}</Title>
 
@@ -63,7 +71,10 @@ export default function LoginWithSession() {
           placeholder={t('auth.login.passwordPlaceholder')}
           autocomplete="current-password"
         />
-        <div class="flex items-center justify-end pt-1 text-xs">
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <a href="/authentification/account-acquisition-request" class="text-neutral-600 transition-colors hover:text-neutral-900 dark:text-white/70 dark:hover:text-white">
+            {t('au.dapatkanAkun')}
+          </a>
           <a href="/authentification/forgot-password" class="text-emerald-700 transition-colors hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300">
             {t('au.forgotPassword')}
           </a>

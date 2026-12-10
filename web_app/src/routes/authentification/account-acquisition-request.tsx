@@ -7,6 +7,7 @@ import AuthShell from '../../components/auth/AuthShell';
 import { AuthAlert, AuthField, SubmitButton } from '../../components/auth/fields';
 import { t } from '../../i18n';
 import { requestAccount } from '../../lib/auth';
+import { TELEGRAM_BOT_URL, TELEGRAM_TUTORIAL_PATH } from '../../lib/telegram-bot';
 import { safeHttpsUrl, validateAccountAcquisition } from '../../lib/validation';
 
 /** Public: an existing student claims a login with NIK + student code. */
@@ -53,6 +54,19 @@ export default function AccountAcquisitionRequest() {
       }
     >
       <Title>{`${t('au.dapatkanAkun')} - ${env.VITE_APP_NAME}`}</Title>
+
+      <div class="mb-5 rounded-xs border border-sky-500/25 bg-sky-50/80 p-3 text-xs leading-relaxed text-sky-900 dark:bg-sky-950/35 dark:text-sky-100">
+        <p class="font-semibold">{t('au.tgAcqCalloutTitle')}</p>
+        <p class="mt-0.5 text-sky-800/90 dark:text-sky-200/80">{t('au.tgAcqCalloutDesc')}</p>
+        <div class="mt-2 flex flex-wrap items-center gap-3 font-semibold">
+          <a href={`${TELEGRAM_TUTORIAL_PATH}?tab=acquisition`} class="text-sky-700 underline hover:text-sky-900 dark:text-sky-300">
+            {t('au.tgBannerLink')}
+          </a>
+          <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline hover:text-emerald-900 dark:text-emerald-300">
+            {t('au.tgOpenBotCta')}
+          </a>
+        </div>
+      </div>
 
       <Show when={error()}>
         <AuthAlert kind="error">{error()}</AuthAlert>

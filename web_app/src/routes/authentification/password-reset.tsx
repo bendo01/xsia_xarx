@@ -8,6 +8,7 @@ import AuthShell from '../../components/auth/AuthShell';
 import { AuthAlert, AuthField, SubmitButton } from '../../components/auth/fields';
 import { t } from '../../i18n';
 import { resetPassword } from '../../lib/auth';
+import { TELEGRAM_TUTORIAL_PATH } from '../../lib/telegram-bot';
 import { validateResetPassword } from '../../lib/validation';
 
 export default function PasswordReset() {
@@ -70,7 +71,7 @@ export default function PasswordReset() {
         <AuthAlert kind="success">{success()}</AuthAlert>
       </Show>
 
-      <form onSubmit={submit} class="mb-6 w-full space-y-4">
+      <form onSubmit={submit} class="mb-4 w-full space-y-4">
         <AuthField label={t('au.tokenReset')} icon="key" name="token" value={tokenValue()} onInput={setToken} autocomplete="off" placeholder={t('au.masukkanTokenDariEmailWA')} />
         <AuthField label={t('au.kataSandiBaru')} icon="lock" name="new_password" type="password" autocomplete="new-password" value={password()} onInput={setPassword} />
         <AuthField label={t('au.ulangiKataSandi')} icon="lock" name="confirm_password" type="password" autocomplete="new-password" value={confirm()} onInput={setConfirm} />
@@ -78,6 +79,13 @@ export default function PasswordReset() {
           <span>{t('au.resetKataSandi')}</span>
         </SubmitButton>
       </form>
+
+      <p class="mb-4 text-center text-xs text-muted-foreground">
+        {t('au.tgResetHelperText')}{' '}
+        <a href={`${TELEGRAM_TUTORIAL_PATH}?tab=recovery`} class="font-semibold text-sky-700 hover:underline dark:text-sky-400">
+          {t('au.tgBannerLink')}
+        </a>
+      </p>
     </AuthShell>
   );
 }
