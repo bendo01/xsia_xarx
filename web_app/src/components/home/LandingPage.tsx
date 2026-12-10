@@ -199,9 +199,9 @@ export default function LandingPage(props: LandingPageProps) {
     <div class="relative min-h-screen overflow-x-clip bg-neutral-50 text-foreground dark:bg-[#0A0F1D]">
       {/* Ambient background glow + subtle dot grid */}
       <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div class="absolute -left-32 -top-32 h-[34rem] w-[34rem] rounded-full bg-emerald-500/20 opacity-45 blur-[130px] dark:opacity-55" />
-        <div class="absolute -right-32 top-16 h-[32rem] w-[32rem] rounded-full bg-sky-500/20 opacity-40 blur-[130px] dark:opacity-50" />
-        <div class="absolute bottom-[-12rem] left-1/3 h-[28rem] w-[28rem] rounded-full bg-teal-500/15 opacity-35 blur-[120px] dark:opacity-45" />
+        <div class="absolute -left-32 -top-32 h-136 w-136 rounded-full bg-emerald-500/20 opacity-45 blur-[130px] dark:opacity-55" />
+        <div class="absolute -right-32 top-16 h-128 w-lg rounded-full bg-sky-500/20 opacity-40 blur-[130px] dark:opacity-50" />
+        <div class="absolute bottom-[-12rem] left-1/3 h-112 w-md rounded-full bg-teal-500/15 opacity-35 blur-[120px] dark:opacity-45" />
         <div class="absolute inset-0 bg-[radial-gradient(rgba(15,23,42,0.06)_1px,transparent_1px)] [background-size:24px_24px] dark:bg-[radial-gradient(rgba(148,163,184,0.08)_1px,transparent_1px)]" />
       </div>
 
