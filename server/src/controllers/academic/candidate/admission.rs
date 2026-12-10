@@ -260,6 +260,8 @@ async fn build_status(db: &DatabaseConnection, candidate: &candidates::Model) ->
             email,
             student_national_number: candidate.student_national_number.clone(),
             school_name: candidate.school_name.clone(),
+            guidence_name: candidate.guidence_name.clone(),
+            guidence_phone_number: candidate.guidence_phone_number.clone(),
             institution_id: candidate.institution_id,
             individual_id: candidate.individual_id,
             created_at: candidate.created_at,
@@ -429,8 +431,22 @@ pub async fn register(
         // Assigned once the candidate picks a study program on the dashboard
         registration_type_id: Set(Uuid::nil()),
         institution_id: Set(institution.id),
-        guidence_name: Set(None),
-        guidence_phone_number: Set(None),
+        guidence_name: Set(
+            payload
+                .guidence_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
+        ),
+        guidence_phone_number: Set(
+            payload
+                .guidence_phone_number
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
+        ),
         created_at: Set(Some(now)),
         updated_at: Set(Some(now)),
         deleted_at: Set(None),

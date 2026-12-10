@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
+use chrono::{NaiveDate, NaiveDateTime};
 use salvo::oapi::ToSchema;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use validator::Validate;
-use chrono::{NaiveDate, NaiveDateTime};
 
 use crate::dtos::auth::user::UserResponse;
 
@@ -22,6 +22,10 @@ pub struct AdmissionRegisterRequest {
     pub religion_id: Uuid,
     pub student_national_number: Option<String>,
     pub school_name: Option<String>,
+    #[validate(length(max = 255, message = "Guide name is too long"))]
+    pub guidence_name: Option<String>,
+    #[validate(length(max = 50, message = "Guide phone number is too long"))]
+    pub guidence_phone_number: Option<String>,
     #[validate(length(min = 8, max = 20, message = "Phone number is invalid"))]
     pub phone_number: String,
     #[validate(email(message = "Email is invalid"))]
@@ -94,6 +98,8 @@ pub struct AdmissionCandidateSummary {
     pub email: Option<String>,
     pub student_national_number: Option<String>,
     pub school_name: Option<String>,
+    pub guidence_name: Option<String>,
+    pub guidence_phone_number: Option<String>,
     pub institution_id: Uuid,
     pub individual_id: Option<Uuid>,
     pub created_at: Option<NaiveDateTime>,

@@ -12,7 +12,8 @@ import { validateAdmission, type AdmissionForm } from '../../lib/validation';
 
 const empty: AdmissionForm = {
   name: '', nik: '', birth_place: '', birth_date: '', gender_id: '', religion_id: '',
-  student_national_number: '', school_name: '', phone_number: '', email: '', password: '', password_confirmation: '',
+  student_national_number: '', school_name: '', guidence_name: '', guidence_phone_number: '',
+  phone_number: '', email: '', password: '', password_confirmation: '',
 };
 
 const Section = (props: { title: string; children: any }) => (
@@ -84,6 +85,11 @@ export default function CandidateAdmissionForm() {
         <Section title={t('au.asalSekolah')}>
           <AuthField label={t('au.nisnOpsional')} name="student_national_number" inputmode="numeric" maxlength={10} required={false} placeholder={t('au.nomorIndukSiswaNasional')} value={form().student_national_number} onInput={set('student_national_number')} />
           <AuthField label={t('au.namaSekolahAsalOpsional')} name="school_name" required={false} placeholder={t('au.smaSMKMA')} value={form().school_name} onInput={set('school_name')} />
+        </Section>
+
+        <Section title={t('au.dataPemandu')}>
+          <AuthField label={t('au.namaPemanduOpsional')} name="guidence_name" required={false} placeholder={t('au.namaPemanduPlaceholder')} value={form().guidence_name} onInput={set('guidence_name')} />
+          <AuthField label={t('au.nomorTeleponPemanduOpsional')} icon="phone" name="guidence_phone_number" type="tel" autocomplete="tel" required={false} placeholder={t('au.contoh62812')} value={form().guidence_phone_number} onInput={set('guidence_phone_number')} />
         </Section>
 
         <Section title={t('au.akunPendaftaran')}>

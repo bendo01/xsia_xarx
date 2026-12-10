@@ -86,6 +86,8 @@ const getFormFields = (): FieldItem[] => [
     { label: t('au.nomorWhatsApp'), description: t('au.gunakanFormat62Contoh6281234567890Informasi'), required: true },
     { label: t('au.nisn'), description: t('au.n10DigitNomorIndukSiswaNasional'), required: false },
     { label: t('au.namaSekolahAsal'), description: t('au.namaSMASMKMATempatAnda'), required: false },
+    { label: t('au.namaPemandu'), description: t('au.namaPemanduDeskripsi'), required: false },
+    { label: t('au.nomorTeleponPemandu'), description: t('au.nomorTeleponPemanduDeskripsi'), required: false },
     { label: t('au.email'), description: t('au.emailAktifMilikSendiriEmailIni'), required: true },
     { label: t('au.kataSandiKonfirmasi'), description: t('au.minimal6KarakterSimpanBaikBaik'), required: true },
 ];

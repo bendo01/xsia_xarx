@@ -480,4 +480,15 @@ export const auEn: Record<string, string> = {
     homeOpenDashboard: 'Open Workspace Dashboard',
     homeSignOut: 'Sign Out',
     homeFooterLinksTitle: 'Quick Links',
+
+    // Candidate admission guide / referrer (optional)
+    dataPemandu: 'Guide / Referrer Information (Optional)',
+    namaPemandu: 'Guide Name',
+    namaPemanduOpsional: 'Guide Name (optional)',
+    namaPemanduPlaceholder: 'Full name of guide / referrer',
+    namaPemanduDeskripsi: 'Name of the guide or referrer who assisted with your registration (if any).',
+    nomorTeleponPemandu: 'Guide Phone Number',
+    nomorTeleponPemanduOpsional: 'Guide Phone Number (optional)',
+    nomorTeleponPemanduDeskripsi: 'Reachable phone or WhatsApp number of your guide (if any).',
+    nomorTeleponPemanduTidakValid: 'Invalid guide phone number',
 };

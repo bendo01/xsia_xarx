@@ -68,6 +68,8 @@ export interface AdmissionForm {
   religion_id: string;
   student_national_number: string;
   school_name: string;
+  guidence_name: string;
+  guidence_phone_number: string;
   phone_number: string;
   email: string;
   password: string;
@@ -82,6 +84,7 @@ export function validateAdmission(v: AdmissionForm): string | null {
   if (!NIK_RE.test(v.nik.trim())) return 'au.nikHarus16DigitAngka';
   if (!PHONE_RE.test(v.phone_number.trim())) return 'au.nomorWhatsAppTidakValid';
   if (v.student_national_number.trim() && !/^\d{10}$/.test(v.student_national_number.trim())) return 'au.nisnHarus10DigitAngka';
+  if (v.guidence_phone_number.trim() && !PHONE_RE.test(v.guidence_phone_number.trim())) return 'au.nomorTeleponPemanduTidakValid';
   if (!EMAIL_RE.test(v.email.trim())) return 'au.emailTidakValid';
   if (v.password.length < 6) return 'au.kataSandiMinimal6Karakter2';
   if (v.password !== v.password_confirmation) return 'au.konfirmasiKataSandiTidakSama';

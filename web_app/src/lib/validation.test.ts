@@ -45,10 +45,13 @@ describe('public registration validation', () => {
   });
   const adm = {
     name: 'Ani', nik: '1234567890123456', birth_place: 'Jakarta', birth_date: '2008-01-01', gender_id: 'g', religion_id: 'r',
-    student_national_number: '', school_name: '', phone_number: '628123456789', email: 'a@b.co', password: 'secret1', password_confirmation: 'secret1',
+    student_national_number: '', school_name: '', guidence_name: '', guidence_phone_number: '',
+    phone_number: '628123456789', email: 'a@b.co', password: 'secret1', password_confirmation: 'secret1',
   };
   it('candidate admission', () => {
     expect(validateAdmission(adm)).toBeNull();
+    expect(validateAdmission({ ...adm, guidence_name: 'Pak Budi', guidence_phone_number: '6281234567890' })).toBeNull();
+    expect(validateAdmission({ ...adm, guidence_phone_number: '12' })).toBe('au.nomorTeleponPemanduTidakValid');
     expect(validateAdmission({ ...adm, name: '' })).toBe('au.semuaKolomHarusDiisi');
     expect(validateAdmission({ ...adm, nik: '123' })).toBe('au.nikHarus16DigitAngka');
     expect(validateAdmission({ ...adm, student_national_number: '12' })).toBe('au.nisnHarus10DigitAngka');

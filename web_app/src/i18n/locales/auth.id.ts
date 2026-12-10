@@ -480,4 +480,15 @@ export const auId: Record<string, string> = {
     homeOpenDashboard: 'Buka Dasbor Kerja',
     homeSignOut: 'Keluar',
     homeFooterLinksTitle: 'Tautan Cepat',
+
+    // Candidate admission guide / referrer (optional)
+    dataPemandu: 'Data Pemandu (Opsional)',
+    namaPemandu: 'Nama Pemandu',
+    namaPemanduOpsional: 'Nama Pemandu (opsional)',
+    namaPemanduPlaceholder: 'Nama lengkap pemandu / perekomendasi',
+    namaPemanduDeskripsi: 'Nama pemandu atau pihak yang membantu proses pendaftaran Anda (jika ada).',
+    nomorTeleponPemandu: 'Nomor Telepon Pemandu',
+    nomorTeleponPemanduOpsional: 'Nomor Telepon Pemandu (opsional)',
+    nomorTeleponPemanduDeskripsi: 'Nomor telepon atau WhatsApp pemandu yang dapat dihubungi (jika ada).',
+    nomorTeleponPemanduTidakValid: 'Nomor telepon pemandu tidak valid',
 };

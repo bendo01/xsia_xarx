@@ -224,6 +224,8 @@ export async function registerCandidate(form: Record<string, string>): Promise<A
       religion_id: form.religion_id,
       student_national_number: form.student_national_number.trim() || null,
       school_name: form.school_name.trim() || null,
+      guidence_name: form.guidence_name?.trim() || null,
+      guidence_phone_number: form.guidence_phone_number?.trim() || null,
       phone_number: form.phone_number.trim(),
       email: form.email.trim(),
       password: form.password,
