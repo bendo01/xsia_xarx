@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,12 +7,85 @@ import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 
+/** Maps `@lucide/solid` icon & alias export names to their `@lucide/solid/icons/<slug>` subpath. */
+function loadLucideIconMap(root: string): Map<string, string> {
+  const base = path.join(root, 'node_modules/@lucide/solid/dist/source');
+  const files = ['icons/index.jsx', 'aliases/aliases.jsx', 'aliases/prefixed.jsx', 'aliases/suffixed.jsx'];
+  const map = new Map<string, string>();
+  for (const rel of files) {
+    const full = path.join(base, rel);
+    if (!existsSync(full)) continue;
+    const text = readFileSync(full, 'utf8');
+    const vars = new Map<string, string>();
+    for (const m of text.matchAll(
+      /import\s*\{\s*default\s+as\s+(\w+)\s*\}\s*from\s*["'](?:\.|\.\.\/icons)\/([^"']+)["']/g,
+    )) {
+      vars.set(m[1], m[2]);
+    }
+    const expMatch = text.match(/export\s*\{([\s\S]*?)\}/);
+    if (expMatch) {
+      for (const m of expMatch[1].matchAll(/(\w+)\s+as\s+(\w+)/g)) {
+        const slug = vars.get(m[1]);
+        if (slug && !map.has(m[2])) map.set(m[2], slug);
+      }
+    }
+  }
+  return map;
+}
+
 export default defineConfig({
   // Turnkey streaming SSR: no index.html and no entry files — the plugin
   // generates the entries around src/App.tsx, wrapped in src/Document.tsx.
   // `vite build` emits client assets to dist/client and the request handler
   // to dist/server, plus the Node server (dist/server/node.js) `npm start` runs.
   plugins: [
+    // Dev-only: `@lucide/solid` is excluded from Vite optimizeDeps (Solid JSX),
+    // so barrel imports (`import { X } from '@lucide/solid'`) pull all 2,182+
+    // icon `.jsx` files over HTTP on every page load, blocking route hydration
+    // for 30+ seconds and causing a blank/black screen. Rewrite icon imports
+    // directly to `@lucide/solid/icons/<slug>`.
+    (() => {
+      let iconMap: Map<string, string> | null = null;
+      return {
+        name: 'lucide-direct-imports',
+        enforce: 'pre' as const,
+        apply: 'serve' as const,
+        configResolved(config: { root: string }) {
+          iconMap = loadLucideIconMap(config.root);
+        },
+        transform(code: string, id: string) {
+          if (!iconMap?.size || id.includes('node_modules') || !code.includes('@lucide/solid')) return null;
+          let changed = false;
+          const rewritten = code.replace(
+            /import\s*\{([^}]+)\}\s*from\s*(['"])@lucide\/solid\2\s*;?/g,
+            (full, specifiers: string) => {
+              const direct: string[] = [];
+              const rest: string[] = [];
+              for (const raw of specifiers.split(',')) {
+                const spec = raw.trim();
+                if (!spec) continue;
+                if (spec.startsWith('type ')) {
+                  rest.push(spec);
+                  continue;
+                }
+                const m = spec.match(/^(\w+)(?:\s+as\s+(\w+))?$/);
+                const slug = m ? iconMap!.get(m[1]) : undefined;
+                if (m && slug) {
+                  direct.push(`import ${m[2] ?? m[1]} from '@lucide/solid/icons/${slug}';`);
+                } else {
+                  rest.push(spec);
+                }
+              }
+              if (!direct.length) return full;
+              changed = true;
+              if (rest.length) direct.push(`import { ${rest.join(', ')} } from '@lucide/solid';`);
+              return direct.join('\n');
+            },
+          );
+          return changed ? { code: rewritten, map: null } : null;
+        },
+      };
+    })(),
     // Dev-only workaround for @solidjs/start-devtools: its error viewer fetches
     // server stack frames via `GET /@fs/<abs-path>` without `?raw`, causing Vite
     // to run client import-analysis on server-only modules (`virtual:solid-env/server`)
@@ -75,8 +149,38 @@ export default defineConfig({
   server: {
     port: 3000,
   },
-  // Loaded lazily after hydration; pre-bundle so first use does not trigger a dev reload.
-  optimizeDeps: { include: ['preline/non-auto'] },
+  // Pre-bundle all non-Solid client dependencies up front. Because routes are
+  // discovered via virtual modules (`filesystem-routing`), Vite's startup dep
+  // scan only crawls App.tsx/Document.tsx; discovering a dep lazily on first
+  // navigation triggers a mid-session re-optimize that changes Rolldown chunk
+  // hashes inside `@solidjs/start-devtools` (causing 504 Outdated Optimize Dep
+  // and a blank/black screen on hydration).
+  optimizeDeps: {
+    include: [
+      'preline/non-auto',
+      'chart.js',
+      'qrcode',
+      'class-variance-authority',
+      'clsx',
+      'tailwind-merge',
+    ],
+  },
+  // Pre-bundle all non-Solid client dependencies up front. Because routes are
+  // discovered via virtual modules (`filesystem-routing`), Vite's startup dep
+  // scan only crawls App.tsx/Document.tsx; discovering a dep lazily on first
+  // navigation triggers a mid-session re-optimize that changes Rolldown chunk
+  // hashes inside `@solidjs/start-devtools` (causing 504 Outdated Optimize Dep
+  // and a blank/black screen on hydration).
+  optimizeDeps: {
+    include: [
+      'preline/non-auto',
+      'chart.js',
+      'qrcode',
+      'class-variance-authority',
+      'clsx',
+      'tailwind-merge',
+    ],
+  },
   test: {
     globals: false,
     // Overlay/dialog tests wait on real timers; a loaded machine (dev servers, builds) can exceed the 5s default.

@@ -8,15 +8,21 @@ import { Router } from './router';
 import './App.css';
 
 export default function App() {
+  // Wrapper element isolates Router's streamed <Loading> children from
+  // sibling client-only nodes injected directly into <body> (e.g. DevToolbar),
+  // preventing reconcileArrays on <body> from detaching SSR route DOM before
+  // lazy route chunks finish hydrating.
   return (
-    <Router>
-      {(props) => (
-        <>
-          <Title>{env.VITE_APP_NAME}</Title>
-          <Toaster position="top-right" richColors closeButton />
-          <Loading fallback={<main class="p-6"><PageSkeleton /></main>}>{props.children}</Loading>
-        </>
-      )}
-    </Router>
+    <div id="app">
+      <Router>
+        {(props) => (
+          <>
+            <Title>{env.VITE_APP_NAME}</Title>
+            <Toaster position="top-right" richColors closeButton />
+            <Loading fallback={<main class="p-6"><PageSkeleton /></main>}>{props.children}</Loading>
+          </>
+        )}
+      </Router>
+    </div>
   );
 }
