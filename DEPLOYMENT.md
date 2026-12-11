@@ -387,7 +387,7 @@ asxsia 'cd /var/www/ferron/xsia_xarx/server && ./migration up'              # re
 asxsia 'cd /var/www/ferron/xsia_xarx/server && ./migration status'
 
 # Sync permissions / roles from the client route definitions (needs the client source)
-asxsia 'cd /var/www/ferron/xsia_xarx/src/server && cp /var/www/ferron/xsia_xarx/server/.env . && cargo run --release -- task utility:generate-permission-from-client --client ../web_app --prune'
+asxsia 'cd /var/www/ferron/xsia_xarx/src/server && cp /var/www/ferron/xsia_xarx/server/.env . && cargo run --release -- task utility:generate-permission-from-client --prune'
 
 # List all available tasks (e.g. feeder master-data sync)
 asxsia 'cd /var/www/ferron/xsia_xarx/server && ./xsia_xarx task'

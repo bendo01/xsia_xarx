@@ -17,7 +17,7 @@ use crate::middleware::rbac::ADMINISTRATOR_POSITION_TYPE_ID;
 use crate::models::auth::{permission, permission_position_type};
 use crate::tasks::Task;
 
-/// Client area folder (client/src/routes/<area>) -> position types whose users work in that area.
+/// Client area folder (web_app/src/routes/<area>) -> position types whose users work in that area.
 /// Mirrors `normalizeRoleName` in client/src/lib/authStore.ts. Administrator is absent: it bypasses RBAC.
 const AREA_POSITION_TYPES: &[(&str, &[(Uuid, &str)])] = &[
     (
@@ -244,7 +244,7 @@ fn load_usage(args: &[String]) -> Result<ApiUsage, Box<dyn std::error::Error>> {
         std::fs::read_to_string(path)
             .map_err(|e| format!("cannot read client API usage file '{}': {}", path, e))
     };
-    let client_dir = PathBuf::from(flag("--client").unwrap_or_else(|| "../client".to_string()));
+    let client_dir = PathBuf::from(flag("--client").unwrap_or_else(|| "../web_app".to_string()));
     let script = client_dir.join("scripts/extract-api-usage.mjs");
     let json = if let Some(input) = flag("--input") {
         read(&input)?
@@ -254,7 +254,7 @@ fn load_usage(args: &[String]) -> Result<ApiUsage, Box<dyn std::error::Error>> {
     } else {
         println!("==> Tracing client API usage with {}", script.display());
         let output = Command::new("bun")
-            .arg(&script)
+            .arg("scripts/extract-api-usage.mjs")
             .current_dir(&client_dir)
             .output()
             .map_err(|e| {
@@ -285,7 +285,7 @@ impl Task for GeneratePermissionFromClientTask {
     }
 
     fn description(&self) -> &str {
-        "Grants each position type the permissions its client area (client/src/routes/<area>) requests \
+        "Grants each position type the permissions its client area (web_app/src/routes/<area>) requests \
          (--dry-run to preview, --prune to revoke grants the client no longer needs, --area <name> to limit to one area, \
          --input <json> / --client <dir>)"
     }
