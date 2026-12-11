@@ -22,6 +22,7 @@ export default function InstitutionStudentDetail() {
   const [search] = useSearchParams();
   const profile = createMemo(() => getInstitutionStudentProfile(params.id as string, params.studentId as string));
   const refreshing = () => isPending(() => profile());
+  const instBase = () => `/rectorat/institution/${encodeURIComponent(params.id as string)}`;
 
   return (
     <Errored
@@ -33,8 +34,13 @@ export default function InstitutionStudentDetail() {
       )}
     >
       <Title>{`${profile().individual.name} - ${env.VITE_APP_NAME}`}</Title>
-      <p class="mb-3 text-sm"><a href={`/rectorat/institution/${encodeURIComponent(params.id as string)}/student`} class="text-primary hover:underline">{t('menu.rectorat.studentList')}</a></p>
-      <StudentProfileView profile={profile()} search={search as Query} refreshing={refreshing} />
+      <p class="mb-3 text-sm"><a href={`${instBase()}/student`} class="text-primary hover:underline">{t('menu.rectorat.studentList')}</a></p>
+      <StudentProfileView
+        profile={profile()}
+        search={search as Query}
+        refreshing={refreshing}
+        activityHref={(activityId) => `${instBase()}/student-activity/${encodeURIComponent(activityId)}`}
+      />
     </Errored>
   );
 }

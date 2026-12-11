@@ -31,7 +31,12 @@ const unitName = (s: StudentItem) => s.unit?.name ?? s.unit_name ?? '-';
 const statusName = (s: StudentItem) => s.status?.name ?? s.status_name ?? '-';
 
 /** Student profile body: identity header, student switcher, and overview / biodata / academic tabs. */
-export default function StudentProfileView(props: { profile: StudentProfile; search: Query; refreshing?: () => boolean }) {
+export default function StudentProfileView(props: {
+  profile: StudentProfile;
+  search: Query;
+  refreshing?: () => boolean;
+  activityHref?: (activityId: string) => string;
+}) {
   const profile = () => props.profile;
 
   // The trend is oldest-first; its last point is the latest semester.
@@ -158,26 +163,41 @@ export default function StudentProfileView(props: { profile: StudentProfile; sea
                       <TableHead>{t('st.ipk')}</TableHead>
                       <TableHead>{t('st.status')}</TableHead>
                       <TableHead>{t('st.lockStatus')}</TableHead>
+                      <Show when={props.activityHref}>
+                        <TableHead class="text-end">{t('cd.aksi')}</TableHead>
+                      </Show>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {/* Newest first, as the old page listed them. */}
                     <For each={newestFirst()}>
-                      {(a) => (
-                        <TableRow>
-                          <TableCell class="font-medium" label={t('st.academicSemester')}>
-                            {a.academic_year?.name ?? a.academic_year_name ?? a.semester_name ?? a.name ?? '-'}
-                          </TableCell>
-                          <TableCell label={t('st.sksSemester')}>{a.total_credit}</TableCell>
-                          <TableCell label={t('st.semesterIPS')}>{dec(a.cumulative_index)}</TableCell>
-                          <TableCell label={t('st.cumSKS')}>{a.grand_total_credit}</TableCell>
-                          <TableCell label={t('st.ipk')}>{dec(a.grand_cumulative_index)}</TableCell>
-                          <TableCell label={t('st.status')}><StatusBadge name={a.status_name} /></TableCell>
-                          <TableCell label={t('st.lockStatus')}>
-                            <LockStatus locked={a.is_lock} />
-                          </TableCell>
-                        </TableRow>
-                      )}
+                      {(a) => {
+                        const semesterLabel = a.academic_year?.name ?? a.academic_year_name ?? a.semester_name ?? a.name ?? '-';
+                        return (
+                          <TableRow>
+                            <TableCell class="font-medium" label={t('st.academicSemester')}>
+                              <Show when={props.activityHref} fallback={semesterLabel}>
+                                {(href) => <a href={href()(a.id)} class="text-primary hover:underline">{semesterLabel}</a>}
+                              </Show>
+                            </TableCell>
+                            <TableCell label={t('st.sksSemester')}>{a.total_credit}</TableCell>
+                            <TableCell label={t('st.semesterIPS')}>{dec(a.cumulative_index)}</TableCell>
+                            <TableCell label={t('st.cumSKS')}>{a.grand_total_credit}</TableCell>
+                            <TableCell label={t('st.ipk')}>{dec(a.grand_cumulative_index)}</TableCell>
+                            <TableCell label={t('st.status')}><StatusBadge name={a.status_name} /></TableCell>
+                            <TableCell label={t('st.lockStatus')}>
+                              <LockStatus locked={a.is_lock} />
+                            </TableCell>
+                            <Show when={props.activityHref}>
+                              {(href) => (
+                                <TableCell class="text-end">
+                                  <a href={href()(a.id)} class="text-sm font-medium text-primary hover:underline">{t('cd.detail')}</a>
+                                </TableCell>
+                              )}
+                            </Show>
+                          </TableRow>
+                        );
+                      }}
                     </For>
                   </TableBody>
                 </Table>

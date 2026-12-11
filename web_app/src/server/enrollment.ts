@@ -96,6 +96,19 @@ export async function loadUnitActivityDetail(unitId: string, activityId: string)
   return buildActivityDetail(toHeader(raw));
 }
 
+/**
+ * A student's semester as seen by the institution (rectorat, read-only). The activity must belong
+ * to one of the institution's units: by the activity's own unit, else by the unit of its student.
+ */
+export async function loadInstitutionActivityDetail(unitIds: readonly string[], activityId: string): Promise<ActivityDetail> {
+  if (!isUuid(activityId) || activityId === ZERO) throw safe('NOT_FOUND');
+  const raw = unwrap(await apiFetch<unknown>(`academic/student/campaign/student-activities/${enc(activityId)}`).catch(() => null));
+  if (!raw?.id) throw safe('NOT_FOUND');
+  const owner = raw.unit_id || (await showOrNull(`academic/student/master/students/${enc(raw.student_id)}`))?.unit_id;
+  if (!owner || !unitIds.includes(owner)) throw safe('NOT_FOUND');
+  return buildActivityDetail(toHeader(raw));
+}
+
 async function buildActivityDetail(activity: ActivityDetail['activity']): Promise<ActivityDetail> {
   const details = await loadDetails(activity.id);
   // Prefer relations the API embeds; look up only what is missing (by id, not by

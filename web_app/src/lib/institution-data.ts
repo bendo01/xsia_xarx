@@ -2,6 +2,7 @@
 import { query } from '@solidjs/router';
 
 import { requireAuth } from '../server/auth';
+import { loadInstitutionActivityDetail } from '../server/enrollment';
 import { loadFeederPage } from '../server/feeder';
 import { listRecords } from '../server/crud';
 import {
@@ -29,6 +30,14 @@ export const getInstitutionStudentActivities = query(async (rawId: string, page:
   const id = resolveMyInstitution(await requireAuth(), rawId);
   return { activities: await loadInstitutionStudentActivities(id, { page, search, yearId, sort: '' }, parsePageSize(size)) };
 }, 'institution-student-activities');
+
+/** One semester of a student of my institution: courses, marks and grades (read-only). */
+export const getInstitutionStudentActivityDetail = query(async (rawId: string, activityId: string) => {
+  'use server';
+  const id = resolveMyInstitution(await requireAuth(), rawId);
+  const units = await loadInstitutionUnitOptions(id);
+  return loadInstitutionActivityDetail(units.map((u) => u.id), activityId);
+}, 'institution-student-activity-detail');
 
 /** The institution's units for the unit picker: one request, reused across pages and filters. */
 export const getInstitutionUnitOptions = query(async (rawId: string) => {

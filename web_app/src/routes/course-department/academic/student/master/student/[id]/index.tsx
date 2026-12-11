@@ -34,7 +34,12 @@ export default function UnitStudentDetail() {
     >
       <Title>{`${profile().individual.name} - ${env.VITE_APP_NAME}`}</Title>
       <p class="mb-3 text-sm"><a href="/course-department/academic/student/master/student" class="text-primary hover:underline">{t('menu.courseDepartment.studentDirectory')}</a></p>
-      <StudentProfileView profile={profile()} search={search as Query} refreshing={refreshing} />
+      <StudentProfileView
+        profile={profile()}
+        search={search as Query}
+        refreshing={refreshing}
+        activityHref={(activityId) => `/course-department/academic/student/campaign/activity/${encodeURIComponent(activityId)}`}
+      />
     </Errored>
   );
 }

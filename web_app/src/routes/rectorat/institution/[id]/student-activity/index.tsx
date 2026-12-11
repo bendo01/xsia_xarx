@@ -27,6 +27,7 @@ export const route = {
 } satisfies RouteDefinition;
 
 const field = 'h-9 rounded-xs border border-layer-line bg-layer px-3 text-sm';
+const label = (a: any) => a.academic_year?.name ?? a.academic_year_name ?? a.semester_name ?? a.name ?? '-';
 
 /** Semester activities (KRS/KHS records) of every student of the institution (read-only). */
 export default function InstitutionStudentActivities() {
@@ -38,6 +39,7 @@ export default function InstitutionStudentActivities() {
   // The year options do not depend on the page or the filters: a query of their own, requested once.
   const years = createMemo(() => getAcademicYears());
   const rows = () => data().activities.data;
+  const instBase = () => `/rectorat/institution/${encodeURIComponent(params.id as string)}`;
 
   return (
     <Errored fallback={(err) => <div role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</div>}>
@@ -62,8 +64,10 @@ export default function InstitutionStudentActivities() {
                 <TableHead>{t('cd.semesterTahunAjaran')}</TableHead>
                 <TableHead>{t('cd.sks')}</TableHead>
                 <TableHead>{t('cd.ips')}</TableHead>
+                <TableHead>{t('cd.ipk')}</TableHead>
                 <TableHead>{t('cd.status')}</TableHead>
                 <TableHead>{t('st.lockStatus')}</TableHead>
+                <TableHead class="text-end">{t('cd.aksi')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -71,12 +75,20 @@ export default function InstitutionStudentActivities() {
                 {(a) => (
                   <TableRow>
                     <TableCell class="font-mono" label={t('cd.nim')}>{a.student_code || '-'}</TableCell>
-                    <TableCell class="font-medium" label={t('cd.mahasiswa')}>{a.student_name || '-'}</TableCell>
-                    <TableCell label={t('cd.semesterTahunAjaran')}>{a.academic_year_name ?? a.academic_year?.name ?? '-'}</TableCell>
+                    <TableCell class="font-medium" label={t('cd.mahasiswa')}>
+                      <Show when={a.student_id} fallback={a.student_name || '-'}>
+                        <a href={`${instBase()}/student/${encodeURIComponent(a.student_id)}`} class="text-primary hover:underline">{a.student_name || '-'}</a>
+                      </Show>
+                    </TableCell>
+                    <TableCell label={t('cd.semesterTahunAjaran')}>{label(a)}</TableCell>
                     <TableCell label={t('cd.sks')}>{a.total_credit || 0}</TableCell>
                     <TableCell label={t('cd.ips')}>{dec(a.cumulative_index)}</TableCell>
+                    <TableCell label={t('cd.ipk')}>{dec(a.grand_cumulative_index || a.cumulative_index)}</TableCell>
                     <TableCell label={t('cd.status')}><StatusBadge name={a.status_name} /></TableCell>
                     <TableCell label={t('st.lockStatus')}><LockStatus locked={!!a.is_lock} /></TableCell>
+                    <TableCell class="text-end">
+                      <a href={`${instBase()}/student-activity/${encodeURIComponent(a.id)}`} class="text-sm font-medium text-primary hover:underline">{t('cd.detail')}</a>
+                    </TableCell>
                   </TableRow>
                 )}
               </For>

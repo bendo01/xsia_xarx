@@ -30,10 +30,12 @@ describe('api-usage.json (what the server utility needs to grant permissions)', 
   });
 
   it('keeps Staff-only reads out of write grants: a read-only reused file contributes only GETs', () => {
-    const prodi = usage.areas['course-department'].requests as { method: string; path: string; sources: string[] }[];
-    const fromEnrollmentOnly = prodi.filter((r) => r.sources.every((s) => s.startsWith('server/enrollment.ts')));
-    expect(fromEnrollmentOnly.every((r) => r.method === 'GET')).toBe(true);
-    // the student's own enrollment writes are not granted to the study program
-    expect(prodi.some((r) => r.method === 'POST' && r.path === 'academic/student/campaign/detail-activities')).toBe(false);
+    for (const area of ['course-department', 'rectorat'] as const) {
+      const reqs = usage.areas[area].requests as { method: string; path: string; sources: string[] }[];
+      const fromEnrollmentOnly = reqs.filter((r) => r.sources.every((s) => s.startsWith('server/enrollment.ts')));
+      expect(fromEnrollmentOnly.every((r) => r.method === 'GET')).toBe(true);
+      // the student's own enrollment writes are not granted to staff or rectorat
+      expect(reqs.some((r) => r.method === 'POST' && r.path === 'academic/student/campaign/detail-activities')).toBe(false);
+    }
   });
 });

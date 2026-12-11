@@ -20,7 +20,7 @@ vi.mock('./api', () => ({
   apiPaginated: vi.fn(),
 }));
 
-import { dropFromPlan, enrollInClass, loadActivityDetail, loadEnrollment, loadOwnActivity, loadRealtimeChannels } from './enrollment';
+import { dropFromPlan, enrollInClass, loadActivityDetail, loadEnrollment, loadInstitutionActivityDetail, loadOwnActivity, loadRealtimeChannels } from './enrollment';
 import type { AuthState } from './auth';
 
 const id = (n: number) => `123e4567-e89b-42d3-a456-4266141740${String(n).padStart(2, '0')}`;
@@ -194,6 +194,31 @@ describe('loadActivityDetail', () => {
     expect(d.courses[0].lecturers).toEqual([{ code: '', name: 'Dr. Ani' }]);
     // no bulk "list everything" calls on the detail path
     expect(calls.some((c) => c.path === 'academic/campaign/transaction/grades' || c.path === 'academic/course/master/courses')).toBe(false);
+  });
+});
+
+describe('loadInstitutionActivityDetail', () => {
+  it('returns the activity detail when the student unit belongs to the institution', async () => {
+    backend({ enrolled: [{ id: D1, course_id: C1, grade_id: id(51), teach_id: T1, credit: 3 }] });
+    routes[`academic/course/master/courses/${C1}`] = () => ({ id: C1, code: 'IF1', name: 'Algoritma', total_credit: 3 });
+    routes[`academic/campaign/transaction/grades/${id(51)}`] = () => ({ id: id(51), alphabet_code: 'A', grade: 4 });
+    routes[`academic/campaign/transaction/teaches/${T1}`] = () => ({ id: T1, class_code_id: 'cc', lecturer_name: 'Dr. Ani' });
+    routes[`academic/campaign/transaction/class-codes/cc`] = () => ({ id: 'cc', alphabet_code: 'A' });
+    const d = await loadInstitutionActivityDetail([id(90), UNIT], ACT);
+    expect(d.activity.id).toBe(ACT);
+    expect(d.activity.student_id).toBe(STU);
+    expect(d.courses[0]).toMatchObject({ course_code: 'IF1', grade_letter: 'A', grade_point: 4 });
+  });
+
+  it('rejects an activity from another institution as NOT_FOUND', async () => {
+    backend();
+    await expect(loadInstitutionActivityDetail([id(90)], ACT)).rejects.toThrow('NOT_FOUND');
+  });
+
+  it('rejects a non-UUID activity id before any request', async () => {
+    backend();
+    await expect(loadInstitutionActivityDetail([UNIT], '../x')).rejects.toThrow('NOT_FOUND');
+    expect(calls).toHaveLength(0);
   });
 });
 

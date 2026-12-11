@@ -33,6 +33,9 @@ export const AREAS = {
     { file: 'server/feeder.ts' },
     { file: 'server/unit.ts' },
     { file: 'server/crud.ts', readOnly: true },
+    { file: 'server/student.ts', readOnly: true },
+    { file: 'server/enrollment.ts', readOnly: true },
+    { file: 'routes/api/student/print/[kind]/[id].ts' },
   ],
   // The writes (staff appointments, employees): a narrower area than rectorat (see utility_12).
   'rectorat-admin': [{ file: 'server/institution-write.ts' }],

@@ -38,7 +38,7 @@
             "server/crud.ts:46",
             "server/crud.ts:63",
             "server/crud.ts:181",
-            "server/enrollment.ts:148"
+            "server/enrollment.ts:161"
           ]
         },
         {
@@ -82,8 +82,8 @@
           "sources": [
             "server/crud.ts:46",
             "server/crud.ts:181",
-            "server/enrollment.ts:111",
-            "server/enrollment.ts:168"
+            "server/enrollment.ts:124",
+            "server/enrollment.ts:181"
           ]
         },
         {
@@ -102,7 +102,7 @@
             "server/crud.ts:197",
             "server/crud.ts:287",
             "server/unit.ts:262",
-            "server/enrollment.ts:154"
+            "server/enrollment.ts:167"
           ]
         },
         {
@@ -127,7 +127,7 @@
           "sources": [
             "server/crud.ts:46",
             "server/crud.ts:181",
-            "server/enrollment.ts:108"
+            "server/enrollment.ts:121"
           ]
         },
         {
@@ -184,7 +184,7 @@
           "sources": [
             "server/crud.ts:30",
             "server/crud.ts:197",
-            "server/enrollment.ts:157"
+            "server/enrollment.ts:170"
           ]
         },
         {
@@ -227,7 +227,7 @@
             "server/crud.ts:30",
             "server/crud.ts:197",
             "server/crud.ts:297",
-            "server/enrollment.ts:128"
+            "server/enrollment.ts:141"
           ]
         },
         {
@@ -308,7 +308,7 @@
           "sources": [
             "server/crud.ts:30",
             "server/crud.ts:197",
-            "server/enrollment.ts:155"
+            "server/enrollment.ts:168"
           ]
         },
         {
@@ -334,8 +334,8 @@
             "server/crud.ts:46",
             "server/crud.ts:181",
             "server/unit.ts:299",
-            "server/enrollment.ts:109",
-            "server/enrollment.ts:235"
+            "server/enrollment.ts:122",
+            "server/enrollment.ts:248"
           ]
         },
         {
@@ -362,9 +362,9 @@
             "server/crud.ts:197",
             "server/unit.ts:216",
             "server/unit.ts:234",
-            "server/enrollment.ts:127",
-            "server/enrollment.ts:131",
-            "server/enrollment.ts:135"
+            "server/enrollment.ts:140",
+            "server/enrollment.ts:144",
+            "server/enrollment.ts:148"
           ]
         },
         {
@@ -476,8 +476,8 @@
           "sources": [
             "server/crud.ts:46",
             "server/crud.ts:181",
-            "server/enrollment.ts:107",
-            "server/enrollment.ts:167"
+            "server/enrollment.ts:120",
+            "server/enrollment.ts:180"
           ]
         },
         {
@@ -497,7 +497,7 @@
             "server/crud.ts:286",
             "server/crud.ts:342",
             "server/unit.ts:261",
-            "server/enrollment.ts:159"
+            "server/enrollment.ts:172"
           ]
         },
         {
@@ -655,7 +655,7 @@
           "method": "GET",
           "path": "academic/lecturer/master/lecturers",
           "sources": [
-            "server/enrollment.ts:156"
+            "server/enrollment.ts:169"
           ]
         },
         {
@@ -703,7 +703,8 @@
           "path": "academic/student/campaign/student-activities/{}",
           "sources": [
             "server/enrollment.ts:56",
-            "server/enrollment.ts:92"
+            "server/enrollment.ts:92",
+            "server/enrollment.ts:105"
           ]
         },
         {
@@ -821,7 +822,8 @@
             "server/final-assignment.ts:20",
             "server/student.ts:22",
             "server/enrollment.ts:59",
-            "server/enrollment.ts:94"
+            "server/enrollment.ts:94",
+            "server/enrollment.ts:107"
           ]
         },
         {
@@ -858,7 +860,7 @@
           "path": "building/master/rooms",
           "sources": [
             "server/crud.ts:123",
-            "server/enrollment.ts:158"
+            "server/enrollment.ts:171"
           ]
         },
         {
@@ -949,6 +951,13 @@
       "requests": [
         {
           "method": "GET",
+          "path": "{}/{}",
+          "sources": [
+            "server/enrollment.ts:69"
+          ]
+        },
+        {
+          "method": "GET",
           "path": "academic/campaign/reference/encounter-categories",
           "sources": [
             "server/crud.ts:289"
@@ -967,7 +976,8 @@
           "sources": [
             "server/crud.ts:46",
             "server/crud.ts:63",
-            "server/crud.ts:181"
+            "server/crud.ts:181",
+            "server/enrollment.ts:161"
           ]
         },
         {
@@ -986,7 +996,9 @@
           "path": "academic/campaign/transaction/class-codes/{}",
           "sources": [
             "server/crud.ts:46",
-            "server/crud.ts:181"
+            "server/crud.ts:181",
+            "server/enrollment.ts:124",
+            "server/enrollment.ts:181"
           ]
         },
         {
@@ -996,7 +1008,8 @@
             "server/unit.ts:262",
             "server/crud.ts:30",
             "server/crud.ts:197",
-            "server/crud.ts:287"
+            "server/crud.ts:287",
+            "server/enrollment.ts:167"
           ]
         },
         {
@@ -1004,7 +1017,8 @@
           "path": "academic/campaign/transaction/grades/{}",
           "sources": [
             "server/crud.ts:46",
-            "server/crud.ts:181"
+            "server/crud.ts:181",
+            "server/enrollment.ts:121"
           ]
         },
         {
@@ -1028,7 +1042,8 @@
           "path": "academic/campaign/transaction/schedules",
           "sources": [
             "server/crud.ts:30",
-            "server/crud.ts:197"
+            "server/crud.ts:197",
+            "server/enrollment.ts:170"
           ]
         },
         {
@@ -1046,7 +1061,8 @@
           "sources": [
             "server/crud.ts:30",
             "server/crud.ts:197",
-            "server/crud.ts:297"
+            "server/crud.ts:297",
+            "server/enrollment.ts:141"
           ]
         },
         {
@@ -1078,7 +1094,8 @@
           "path": "academic/campaign/transaction/teach-lecturers",
           "sources": [
             "server/crud.ts:30",
-            "server/crud.ts:197"
+            "server/crud.ts:197",
+            "server/enrollment.ts:168"
           ]
         },
         {
@@ -1087,7 +1104,9 @@
           "sources": [
             "server/unit.ts:299",
             "server/crud.ts:46",
-            "server/crud.ts:181"
+            "server/crud.ts:181",
+            "server/enrollment.ts:122",
+            "server/enrollment.ts:248"
           ]
         },
         {
@@ -1097,7 +1116,10 @@
             "server/unit.ts:216",
             "server/unit.ts:234",
             "server/crud.ts:30",
-            "server/crud.ts:197"
+            "server/crud.ts:197",
+            "server/enrollment.ts:140",
+            "server/enrollment.ts:144",
+            "server/enrollment.ts:148"
           ]
         },
         {
@@ -1144,7 +1166,9 @@
           "path": "academic/course/master/courses/{}",
           "sources": [
             "server/crud.ts:46",
-            "server/crud.ts:181"
+            "server/crud.ts:181",
+            "server/enrollment.ts:120",
+            "server/enrollment.ts:180"
           ]
         },
         {
@@ -1155,7 +1179,8 @@
             "server/crud.ts:30",
             "server/crud.ts:197",
             "server/crud.ts:286",
-            "server/crud.ts:342"
+            "server/crud.ts:342",
+            "server/enrollment.ts:172"
           ]
         },
         {
@@ -1231,6 +1256,13 @@
         },
         {
           "method": "GET",
+          "path": "academic/lecturer/master/lecturers",
+          "sources": [
+            "server/enrollment.ts:169"
+          ]
+        },
+        {
+          "method": "GET",
           "path": "academic/lecturer/transaction/homebases",
           "sources": [
             "server/unit.ts:146",
@@ -1240,10 +1272,51 @@
         },
         {
           "method": "GET",
+          "path": "academic/student/adviser/counsellors",
+          "sources": [
+            "server/student.ts:42",
+            "server/student.ts:78"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "academic/student/campaign/detail-activities",
+          "sources": [
+            "server/student.ts:56",
+            "server/enrollment.ts:75"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "academic/student/campaign/student-activities/{}",
+          "sources": [
+            "server/enrollment.ts:56",
+            "server/enrollment.ts:92",
+            "server/enrollment.ts:105"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "academic/student/campaign/student-activities/print_activity_plan/{}",
+          "sources": [
+            "routes/api/student/print/[kind]/[id].ts:20"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "academic/student/campaign/student-activities/print_activity_result/{}",
+          "sources": [
+            "routes/api/student/print/[kind]/[id].ts:20"
+          ]
+        },
+        {
+          "method": "GET",
           "path": "academic/student/campaign/student-activities",
           "sources": [
             "server/institution.ts:139",
-            "server/unit.ts:106"
+            "server/unit.ts:106",
+            "server/student.ts:39",
+            "server/student.ts:70"
           ]
         },
         {
@@ -1251,7 +1324,11 @@
           "path": "academic/student/master/students/{}",
           "sources": [
             "server/institution.ts:157",
-            "server/unit.ts:193"
+            "server/unit.ts:193",
+            "server/student.ts:22",
+            "server/enrollment.ts:59",
+            "server/enrollment.ts:94",
+            "server/enrollment.ts:107"
           ]
         },
         {
@@ -1267,7 +1344,8 @@
           "sources": [
             "server/institution.ts:64",
             "server/institution.ts:267",
-            "server/unit.ts:68"
+            "server/unit.ts:68",
+            "server/student.ts:82"
           ]
         },
         {
@@ -1282,7 +1360,8 @@
           "method": "GET",
           "path": "building/master/rooms",
           "sources": [
-            "server/crud.ts:123"
+            "server/crud.ts:123",
+            "server/enrollment.ts:171"
           ]
         },
         {
@@ -2205,89 +2284,89 @@
           "method": "GET",
           "path": "academic/campaign/transaction/activities/{}",
           "sources": [
-            "server/enrollment.ts:148"
+            "server/enrollment.ts:161"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/class-codes/{}",
           "sources": [
-            "server/enrollment.ts:111",
-            "server/enrollment.ts:168"
+            "server/enrollment.ts:124",
+            "server/enrollment.ts:181"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/class-codes",
           "sources": [
-            "server/enrollment.ts:154"
+            "server/enrollment.ts:167"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/grades/{}",
           "sources": [
-            "server/enrollment.ts:108"
+            "server/enrollment.ts:121"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/schedules",
           "sources": [
-            "server/enrollment.ts:157"
+            "server/enrollment.ts:170"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/teach-decrees",
           "sources": [
-            "server/enrollment.ts:128"
+            "server/enrollment.ts:141"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/teach-lecturers",
           "sources": [
-            "server/enrollment.ts:155"
+            "server/enrollment.ts:168"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/teaches/{}",
           "sources": [
-            "server/enrollment.ts:109",
-            "server/enrollment.ts:235"
+            "server/enrollment.ts:122",
+            "server/enrollment.ts:248"
           ]
         },
         {
           "method": "GET",
           "path": "academic/campaign/transaction/teaches",
           "sources": [
-            "server/enrollment.ts:127",
-            "server/enrollment.ts:131",
-            "server/enrollment.ts:135"
+            "server/enrollment.ts:140",
+            "server/enrollment.ts:144",
+            "server/enrollment.ts:148"
           ]
         },
         {
           "method": "GET",
           "path": "academic/course/master/courses/{}",
           "sources": [
-            "server/enrollment.ts:107",
-            "server/enrollment.ts:167"
+            "server/enrollment.ts:120",
+            "server/enrollment.ts:180"
           ]
         },
         {
           "method": "GET",
           "path": "academic/course/master/courses",
           "sources": [
-            "server/enrollment.ts:159"
+            "server/enrollment.ts:172"
           ]
         },
         {
           "method": "GET",
           "path": "academic/lecturer/master/lecturers",
           "sources": [
-            "server/enrollment.ts:156"
+            "server/enrollment.ts:169"
           ]
         },
         {
@@ -2302,7 +2381,7 @@
           "method": "DELETE",
           "path": "academic/student/campaign/detail-activities/{}",
           "sources": [
-            "server/enrollment.ts:239"
+            "server/enrollment.ts:252"
           ]
         },
         {
@@ -2317,7 +2396,7 @@
           "method": "POST",
           "path": "academic/student/campaign/detail-activities",
           "sources": [
-            "server/enrollment.ts:205"
+            "server/enrollment.ts:218"
           ]
         },
         {
@@ -2325,7 +2404,8 @@
           "path": "academic/student/campaign/student-activities/{}",
           "sources": [
             "server/enrollment.ts:56",
-            "server/enrollment.ts:92"
+            "server/enrollment.ts:92",
+            "server/enrollment.ts:105"
           ]
         },
         {
@@ -2356,7 +2436,8 @@
           "sources": [
             "server/student.ts:22",
             "server/enrollment.ts:59",
-            "server/enrollment.ts:94"
+            "server/enrollment.ts:94",
+            "server/enrollment.ts:107"
           ]
         },
         {
@@ -2370,7 +2451,7 @@
           "method": "GET",
           "path": "building/master/rooms",
           "sources": [
-            "server/enrollment.ts:158"
+            "server/enrollment.ts:171"
           ]
         }
       ],

@@ -38,7 +38,12 @@ export default function StudentHome() {
       )}
     >
       <Title>{`${t('menu.student.dashboardProfile')} - ${env.VITE_APP_NAME}`}</Title>
-      <StudentProfileView profile={profile()} search={search as Query} refreshing={refreshing} />
+      <StudentProfileView
+        profile={profile()}
+        search={search as Query}
+        refreshing={refreshing}
+        activityHref={(activityId) => `/student/academic/student/campaign/activity/${encodeURIComponent(activityId)}`}
+      />
     </Errored>
   );
 }
