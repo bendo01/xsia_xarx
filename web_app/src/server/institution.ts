@@ -185,7 +185,7 @@ export async function loadInstitutionCurriculumDetail(institutionId: string, cur
   }
   const rawDetails = Array.isArray(curriculum.curriculum_details) ? (curriculum.curriculum_details as Raw[]) : [];
   const details = rawDetails
-    .map((d) => {
+    .map((d): Raw => {
       const sem = d.semester_id ? semById.get(String(d.semester_id)) : undefined;
       return {
         ...d,

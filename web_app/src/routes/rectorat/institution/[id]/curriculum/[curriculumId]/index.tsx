@@ -89,10 +89,10 @@ export default function InstitutionCurriculumDetail() {
                       <For each={CHILD_COLUMNS.curriculumDetail}>
                         {(c, i) => (
                           <TableCell class={i() === 0 ? 'font-mono font-medium' : undefined} label={t(c.label)}>
-                            <Show when={i() === 1 && (r.course?.id ?? r.course_id)} fallback={c.cell(r)}>
+                            <Show when={i() === 1 ? String(r.course?.id ?? r.course_id ?? '') : ''} fallback={c.cell(r)}>
                               {(cid) => (
                                 <a
-                                  href={`${instBase()}/course/${encodeURIComponent(String(cid()))}`}
+                                  href={`${instBase()}/course/${encodeURIComponent(cid())}`}
                                   class="font-medium text-primary hover:underline"
                                 >
                                   {c.cell(r)}
