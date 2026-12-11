@@ -1,8 +1,7 @@
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IntoActiveModel, QueryFilter,
-    QueryOrder, Set,
-    sea_query::Expr,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IntoActiveModel,
+    QueryFilter, QueryOrder, Set, sea_query::Expr,
 };
 use uuid::Uuid;
 
@@ -45,10 +44,12 @@ pub async fn sync_staff_role<C: ConnectionTrait>(
     let is_current = staff.deleted_at.is_none() && staff.end_date.is_none_or(|end| end >= today);
 
     let position_type = match staff.position_type_id.filter(|_| is_current) {
-        Some(position_type_id) => position_type::Entity::find_by_id(position_type_id)
-            .filter(position_type::Column::DeletedAt.is_null())
-            .one(db)
-            .await?,
+        Some(position_type_id) => {
+            position_type::Entity::find_by_id(position_type_id)
+                .filter(position_type::Column::DeletedAt.is_null())
+                .one(db)
+                .await?
+        }
         None => None,
     };
 
@@ -114,18 +115,32 @@ pub async fn sync_staff_role<C: ConnectionTrait>(
     Ok(outcome)
 }
 
-/// Oldest active user account of the staff's employee
-async fn find_staff_user<C: ConnectionTrait>(db: &C, employee_id: Uuid) -> Result<Option<user::Model>, DbErr> {
-    let Some(employee) = employees::Entity::find_by_id(employee_id)
-        .filter(employees::Column::DeletedAt.is_null())
-        .one(db)
-        .await?
-    else {
+/// Oldest active user account of the staff's employee.
+///
+/// Legacy `staffes` rows sometimes stored `individuals.id` directly in `employee_id` instead of
+/// `employees.id` (matching `controllers::institution::master::employees::show`). When `employee_id`
+/// matches an `employees` row, that employee must be active and we follow its `individual_id`;
+/// otherwise a non-nil `employee_id` falls back to matching `users.individual_id` directly.
+async fn find_staff_user<C: ConnectionTrait>(
+    db: &C,
+    employee_id: Uuid,
+) -> Result<Option<user::Model>, DbErr> {
+    if employee_id.is_nil() {
         return Ok(None);
+    }
+
+    let individual_id = match employees::Entity::find_by_id(employee_id).one(db).await? {
+        Some(employee) if employee.deleted_at.is_none() => employee.individual_id,
+        Some(_) => return Ok(None),
+        None => employee_id,
     };
 
+    if individual_id.is_nil() {
+        return Ok(None);
+    }
+
     user::Entity::find()
-        .filter(user::Column::IndividualId.eq(employee.individual_id))
+        .filter(user::Column::IndividualId.eq(individual_id))
         .filter(user::Column::DeletedAt.is_null())
         .order_by_asc(user::Column::CreatedAt)
         .one(db)
@@ -133,7 +148,11 @@ async fn find_staff_user<C: ConnectionTrait>(db: &C, employee_id: Uuid) -> Resul
 }
 
 /// Soft-deletes the roles and unsets them as anyone's active role. Returns whether anything changed.
-async fn revoke_roles<C: ConnectionTrait>(db: &C, roles: &[role::Model], actor: Option<Uuid>) -> Result<bool, DbErr> {
+async fn revoke_roles<C: ConnectionTrait>(
+    db: &C,
+    roles: &[role::Model],
+    actor: Option<Uuid>,
+) -> Result<bool, DbErr> {
     if roles.is_empty() {
         return Ok(false);
     }
@@ -149,7 +168,10 @@ async fn revoke_roles<C: ConnectionTrait>(db: &C, roles: &[role::Model], actor: 
         .await?;
 
     user::Entity::update_many()
-        .col_expr(user::Column::CurrentRoleId, Expr::value(Option::<Uuid>::None))
+        .col_expr(
+            user::Column::CurrentRoleId,
+            Expr::value(Option::<Uuid>::None),
+        )
         .filter(user::Column::CurrentRoleId.is_in(ids))
         .exec(db)
         .await?;

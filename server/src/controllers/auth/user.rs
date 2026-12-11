@@ -868,15 +868,30 @@ pub async fn forgot_password(
             }
 
             // Give the user a role for every staff appointment with a position type
-            let staff_appointments = crate::models::institution::master::staffes::Entity::find()
-                .inner_join(crate::models::institution::master::employees::Entity)
+            // (legacy staffes rows may store individual_id directly in employee_id)
+            let mut staff_owner_ids: Vec<Uuid> = crate::models::institution::master::employees::Entity::find()
+                .select_only()
+                .column(crate::models::institution::master::employees::Column::Id)
                 .filter(crate::models::institution::master::employees::Column::IndividualId.eq(individual_id))
                 .filter(crate::models::institution::master::employees::Column::DeletedAt.is_null())
-                .filter(crate::models::institution::master::staffes::Column::DeletedAt.is_null())
-                .filter(crate::models::institution::master::staffes::Column::PositionTypeId.is_not_null())
+                .into_tuple::<Uuid>()
                 .all(db)
                 .await
                 .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
+            if !individual_id.is_nil() {
+                staff_owner_ids.push(individual_id);
+            }
+            let staff_appointments = if staff_owner_ids.is_empty() {
+                Vec::new()
+            } else {
+                crate::models::institution::master::staffes::Entity::find()
+                    .filter(crate::models::institution::master::staffes::Column::EmployeeId.is_in(staff_owner_ids))
+                    .filter(crate::models::institution::master::staffes::Column::DeletedAt.is_null())
+                    .filter(crate::models::institution::master::staffes::Column::PositionTypeId.is_not_null())
+                    .all(db)
+                    .await
+                    .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+            };
             for staff in &staff_appointments {
                 crate::services::auth::staff_role::sync_staff_role(db, staff, auth_user_id(depot))
                     .await

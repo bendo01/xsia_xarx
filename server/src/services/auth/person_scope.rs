@@ -47,8 +47,13 @@ fn reads_everyone(scope: &DataScope, depot: &Depot) -> bool {
 }
 
 /// The person behind the signed-in user
-async fn own_individual<C: ConnectionTrait>(db: &C, depot: &Depot) -> Result<Option<Uuid>, StatusError> {
-    let Some(user_id) = auth_user_id(depot) else { return Ok(None) };
+async fn own_individual<C: ConnectionTrait>(
+    db: &C,
+    depot: &Depot,
+) -> Result<Option<Uuid>, StatusError> {
+    let Some(user_id) = auth_user_id(depot) else {
+        return Ok(None);
+    };
     Ok(user::Entity::find_by_id(user_id)
         .one(db)
         .await
@@ -57,8 +62,16 @@ async fn own_individual<C: ConnectionTrait>(db: &C, depot: &Depot) -> Result<Opt
         .filter(|id| !id.is_nil()))
 }
 
-async fn exists<E: EntityTrait, C: ConnectionTrait>(db: &C, condition: Condition) -> Result<bool, StatusError> {
-    Ok(E::find().filter(condition).one(db).await.map_err(internal)?.is_some())
+async fn exists<E: EntityTrait, C: ConnectionTrait>(
+    db: &C,
+    condition: Condition,
+) -> Result<bool, StatusError> {
+    Ok(E::find()
+        .filter(condition)
+        .one(db)
+        .await
+        .map_err(internal)?
+        .is_some())
 }
 
 /// Lecturers with a homebase in one of `unit_ids`
@@ -72,7 +85,12 @@ fn homebased_in(unit_ids: impl IntoIterator<Item = Uuid>) -> sea_orm::sea_query:
 }
 
 /// Whether the caller may read the person `individual_id`.
-pub async fn can_read_individual<C: ConnectionTrait>(db: &C, depot: &Depot, scope: &DataScope, individual_id: Uuid) -> Result<bool, StatusError> {
+pub async fn can_read_individual<C: ConnectionTrait>(
+    db: &C,
+    depot: &Depot,
+    scope: &DataScope,
+    individual_id: Uuid,
+) -> Result<bool, StatusError> {
     if reads_everyone(scope, depot) || own_individual(db, depot).await? == Some(individual_id) {
         return Ok(true);
     }
@@ -86,7 +104,9 @@ pub async fn can_read_individual<C: ConnectionTrait>(db: &C, depot: &Depot, scop
             return Ok(true);
         }
     }
-    let DataScope::Units(unit_ids) = scope else { return Ok(false) };
+    let DataScope::Units(unit_ids) = scope else {
+        return Ok(false);
+    };
     if unit_ids.is_empty() {
         return Ok(false);
     }
@@ -96,6 +116,15 @@ pub async fn can_read_individual<C: ConnectionTrait>(db: &C, depot: &Depot, scop
         .add(lecturers::Column::Id.in_subquery(homebased_in(unit_ids.iter().copied())));
     if exists::<lecturers::Entity, _>(db, lecturer).await? {
         return Ok(true);
+    }
+    if !individual_id.is_nil() {
+        let direct_staff = Condition::all()
+            .add(staffes::Column::EmployeeId.eq(individual_id))
+            .add(staffes::Column::UnitId.is_in(unit_ids.iter().copied()))
+            .add(staffes::Column::DeletedAt.is_null());
+        if exists::<staffes::Entity, _>(db, direct_staff).await? {
+            return Ok(true);
+        }
     }
     let placed = Query::select()
         .column((staffes::Entity, staffes::Column::EmployeeId))
@@ -111,8 +140,15 @@ pub async fn can_read_individual<C: ConnectionTrait>(db: &C, depot: &Depot, scop
 }
 
 /// Whether the caller may read the lecturer record `lecturer`.
-pub async fn can_read_lecturer<C: ConnectionTrait>(db: &C, depot: &Depot, scope: &DataScope, lecturer: &lecturers::Model) -> Result<bool, StatusError> {
-    if reads_everyone(scope, depot) || own_individual(db, depot).await? == Some(lecturer.individual_id) {
+pub async fn can_read_lecturer<C: ConnectionTrait>(
+    db: &C,
+    depot: &Depot,
+    scope: &DataScope,
+    lecturer: &lecturers::Model,
+) -> Result<bool, StatusError> {
+    if reads_everyone(scope, depot)
+        || own_individual(db, depot).await? == Some(lecturer.individual_id)
+    {
         return Ok(true);
     }
     // One of the user's own roles acts for this lecturer
@@ -126,7 +162,9 @@ pub async fn can_read_lecturer<C: ConnectionTrait>(db: &C, depot: &Depot, scope:
             return Ok(true);
         }
     }
-    let DataScope::Units(unit_ids) = scope else { return Ok(false) };
+    let DataScope::Units(unit_ids) = scope else {
+        return Ok(false);
+    };
     if unit_ids.is_empty() {
         return Ok(false);
     }
@@ -137,7 +175,11 @@ pub async fn can_read_lecturer<C: ConnectionTrait>(db: &C, depot: &Depot, scope:
 }
 
 /// The lecturer `id` if the caller may read it, otherwise "not found".
-pub async fn readable_lecturer<C: ConnectionTrait>(db: &C, depot: &Depot, id: Uuid) -> Result<lecturers::Model, StatusError> {
+pub async fn readable_lecturer<C: ConnectionTrait>(
+    db: &C,
+    depot: &Depot,
+    id: Uuid,
+) -> Result<lecturers::Model, StatusError> {
     let not_found = || StatusError::not_found().brief("Lecturer not found");
     let lecturer = lecturers::Entity::find_by_id(id)
         .filter(lecturers::Column::DeletedAt.is_null())
@@ -146,7 +188,11 @@ pub async fn readable_lecturer<C: ConnectionTrait>(db: &C, depot: &Depot, id: Uu
         .map_err(internal)?
         .ok_or_else(not_found)?;
     let scope = DataScope::resolve(db, depot).await?;
-    if can_read_lecturer(db, depot, &scope, &lecturer).await? { Ok(lecturer) } else { Err(not_found()) }
+    if can_read_lecturer(db, depot, &scope, &lecturer).await? {
+        Ok(lecturer)
+    } else {
+        Err(not_found())
+    }
 }
 
 /// Which of `lecturers` the caller may read in full, by the same rules as [`can_read_lecturer`], in one query per rule
@@ -161,7 +207,11 @@ pub async fn readable_lecturer_ids<C: ConnectionTrait>(
         return Ok(lecturers.iter().map(|l| l.id).collect());
     }
     let own_person = own_individual(db, depot).await?;
-    let mut readable: HashSet<Uuid> = lecturers.iter().filter(|l| Some(l.individual_id) == own_person).map(|l| l.id).collect();
+    let mut readable: HashSet<Uuid> = lecturers
+        .iter()
+        .filter(|l| Some(l.individual_id) == own_person)
+        .map(|l| l.id)
+        .collect();
     let ids: Vec<Uuid> = lecturers.iter().map(|l| l.id).collect();
 
     if let Some(user_id) = auth_user_id(depot) {
