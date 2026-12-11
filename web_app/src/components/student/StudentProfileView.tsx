@@ -60,7 +60,7 @@ export default function StudentProfileView(props: {
                 {profile().individual.name.slice(0, 1).toUpperCase()}
               </div>
               <div class="min-w-0">
-                <h1 class="break-words text-xl font-semibold text-foreground sm:truncate">{fullName(profile().individual)}</h1>
+                <h1 class="wrap-break-word text-xl font-semibold text-foreground sm:truncate">{fullName(profile().individual)}</h1>
                 <Show when={profile().selected}>
                   {(s) => (
                     <p class="mt-0.5 text-sm text-muted-foreground-1">

@@ -4,9 +4,19 @@ import { markSafeError } from '@solidjs/web';
 
 import { apiFetch, apiPaginated } from './api';
 import type { AuthState } from './auth';
+import { loadInstitutionAnalytics, loadInstitutionSummary } from './institution';
+import {
+  groupUnitsByType,
+  normaliseFeederParity,
+  normaliseKnowledgeSummary,
+  type FeederParityRow,
+  type KnowledgeSummary,
+  type UnitBreakdown,
+} from '../lib/admin-analytics';
 import { normaliseStatistics, type PersonStatistics } from '../lib/person-statistics';
 import { isUuid } from '../lib/validation';
 
+type Raw = Record<string, any>;
 const ZERO = '00000000-0000-0000-0000-000000000000';
 
 /** Throws `Forbidden` unless the active role is administrator. */
@@ -33,6 +43,22 @@ export interface AdministratorCounts {
   permissions: number;
   individuals: number;
   institutions: number;
+  units: number;
+  employees: number;
+  staff: number;
+  students: number;
+  lecturers: number;
+  candidates: number;
+  courses: number;
+  curriculums: number;
+  teaches: number;
+  studentActivities: number;
+  detailActivities: number;
+  submissions: number;
+  surveyConducts: number;
+  archives: number;
+  buildings: number;
+  rooms: number;
 }
 
 const COUNT_SOURCES: [keyof AdministratorCounts, string][] = [
@@ -41,12 +67,50 @@ const COUNT_SOURCES: [keyof AdministratorCounts, string][] = [
   ['permissions', 'permission'],
   ['individuals', 'person/master/individual'],
   ['institutions', 'institution/master/institutions'],
+  ['units', 'institution/master/units'],
+  ['employees', 'institution/master/employees'],
+  ['staff', 'institution/master/staffes'],
+  ['students', 'academic/student/master/students'],
+  ['lecturers', 'academic/lecturer/master/lecturers'],
+  ['candidates', 'academic/candidate/master/candidates'],
+  ['courses', 'academic/course/master/courses'],
+  ['curriculums', 'academic/course/master/curriculums'],
+  ['teaches', 'academic/campaign/transaction/teaches'],
+  ['studentActivities', 'academic/student/campaign/student-activities'],
+  ['detailActivities', 'academic/student/campaign/detail-activities'],
+  ['submissions', 'academic/student/final-assignment/transaction/submissions'],
+  ['surveyConducts', 'academic/survey/transaction/conducts'],
+  ['archives', 'document/transaction/archives'],
+  ['buildings', 'building/master/buildings'],
+  ['rooms', 'building/master/rooms'],
 ];
 
-/** Totals for the dashboard cards: one page-size-1 request per source; a failed source counts as 0. */
+/** Totals for the dashboard cards & volume charts: one page-size-1 request per source; a failed source counts as 0. */
 export async function loadAdministratorCounts(): Promise<AdministratorCounts> {
   const results = await Promise.allSettled(COUNT_SOURCES.map(([, path]) => apiPaginated(path, { page: 1, per_page: 1 })));
-  const counts = { users: 0, roles: 0, permissions: 0, individuals: 0, institutions: 0 } satisfies AdministratorCounts;
+  const counts: AdministratorCounts = {
+    users: 0,
+    roles: 0,
+    permissions: 0,
+    individuals: 0,
+    institutions: 0,
+    units: 0,
+    employees: 0,
+    staff: 0,
+    students: 0,
+    lecturers: 0,
+    candidates: 0,
+    courses: 0,
+    curriculums: 0,
+    teaches: 0,
+    studentActivities: 0,
+    detailActivities: 0,
+    submissions: 0,
+    surveyConducts: 0,
+    archives: 0,
+    buildings: 0,
+    rooms: 0,
+  };
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') counts[COUNT_SOURCES[i][0]] = r.value.pagination.total_data;
   });
@@ -56,5 +120,90 @@ export async function loadAdministratorCounts(): Promise<AdministratorCounts> {
 /** Person demographics for the dashboard charts. */
 export async function loadPersonStatistics(auth: AuthState): Promise<PersonStatistics> {
   requireAdministrator(auth);
-  return normaliseStatistics(await apiFetch<Record<string, any>>('person/master/individual/statistics'));
+  return normaliseStatistics(await apiFetch<Raw>('person/master/individual/statistics'));
+}
+
+export interface InstitutionOption {
+  id: string;
+  name: string;
+  code: string;
+  active: boolean;
+}
+
+export interface AdministratorSystemAnalytics {
+  institutions: InstitutionOption[];
+  units: UnitBreakdown;
+  totalUnits: number;
+  feederParity: FeederParityRow[];
+  knowledge: KnowledgeSummary;
+}
+
+/** System-wide breakdowns: units by type, institution directory, Feeder sync parity, and AI knowledge base. */
+export async function loadAdministratorSystemAnalytics(auth: AuthState): Promise<AdministratorSystemAnalytics> {
+  requireAdministrator(auth);
+  const [unitsRes, institutionsRes, feederRes, knowledgeRes] = await Promise.allSettled([
+    apiPaginated<Raw>('institution/master/units', { page: 1, per_page: 200, with_relations: 'true' }),
+    apiPaginated<Raw>('institution/master/institutions', { page: 1, per_page: 100 }),
+    apiPaginated<Raw>('feeder/akumulasi/jumlah-data', { page: 1, per_page: 100 }),
+    apiFetch<Raw>('document/transaction/archives/knowledge/status'),
+  ]);
+
+  const unitRows = unitsRes.status === 'fulfilled' ? unitsRes.value.data : [];
+  const totalUnits = unitsRes.status === 'fulfilled' ? unitsRes.value.pagination.total_data : unitRows.length;
+  const instRows = institutionsRes.status === 'fulfilled' ? institutionsRes.value.data : [];
+  const institutions: InstitutionOption[] = instRows
+    .filter((i) => i && typeof i.id === 'string' && isUuid(i.id))
+    .map((i) => ({
+      id: String(i.id),
+      name: String(i.name ?? i.code ?? i.id),
+      code: String(i.code ?? ''),
+      active: i.is_active !== false,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return {
+    institutions,
+    units: groupUnitsByType(unitRows),
+    totalUnits,
+    feederParity: normaliseFeederParity(feederRes.status === 'fulfilled' ? feederRes.value.data : []),
+    knowledge: normaliseKnowledgeSummary(knowledgeRes.status === 'fulfilled' ? knowledgeRes.value : null),
+  };
+}
+
+export type AdministratorInstitutionAnalytics = {
+  institutionId: string;
+  analytics: Awaited<ReturnType<typeof loadInstitutionAnalytics>>;
+  statuses: { name: string; value: number }[];
+} | null;
+
+/**
+ * Executive academic analytics rolled up across study programs for one institution.
+ * Returns null gracefully if no institution is configured or resolvable.
+ */
+export async function loadAdministratorInstitutionAnalytics(
+  auth: AuthState,
+  rawInstitutionId = '',
+): Promise<AdministratorInstitutionAnalytics> {
+  requireAdministrator(auth);
+  let institutionId = '';
+  try {
+    institutionId = resolveAnyInstitution(auth, rawInstitutionId);
+  } catch {
+    const first = await apiPaginated<Raw>('institution/master/institutions', { page: 1, per_page: 1 })
+      .then((r) => r.data[0]?.id)
+      .catch(() => '');
+    if (typeof first !== 'string' || !isUuid(first)) return null;
+    institutionId = first;
+  }
+
+  const scope = `${auth.activeRole}:${auth.activeRoleId ?? ''}`;
+  const [analytics, summary] = await Promise.all([
+    loadInstitutionAnalytics(institutionId, scope),
+    loadInstitutionSummary(institutionId).catch(() => ({ studentsByStatus: [] })),
+  ]);
+  return {
+    institutionId,
+    analytics,
+    statuses: summary.studentsByStatus,
+  };
 }

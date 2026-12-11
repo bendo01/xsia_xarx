@@ -165,22 +165,6 @@ export default defineConfig({
       'tailwind-merge',
     ],
   },
-  // Pre-bundle all non-Solid client dependencies up front. Because routes are
-  // discovered via virtual modules (`filesystem-routing`), Vite's startup dep
-  // scan only crawls App.tsx/Document.tsx; discovering a dep lazily on first
-  // navigation triggers a mid-session re-optimize that changes Rolldown chunk
-  // hashes inside `@solidjs/start-devtools` (causing 504 Outdated Optimize Dep
-  // and a blank/black screen on hydration).
-  optimizeDeps: {
-    include: [
-      'preline/non-auto',
-      'chart.js',
-      'qrcode',
-      'class-variance-authority',
-      'clsx',
-      'tailwind-merge',
-    ],
-  },
   test: {
     globals: false,
     // Overlay/dialog tests wait on real timers; a loaded machine (dev servers, builds) can exceed the 5s default.

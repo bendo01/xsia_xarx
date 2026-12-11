@@ -201,8 +201,8 @@ export default function LandingPage(props: LandingPageProps) {
       <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div class="absolute -left-32 -top-32 h-136 w-136 rounded-full bg-emerald-500/20 opacity-45 blur-[130px] dark:opacity-55" />
         <div class="absolute -right-32 top-16 h-128 w-lg rounded-full bg-sky-500/20 opacity-40 blur-[130px] dark:opacity-50" />
-        <div class="absolute bottom-[-12rem] left-1/3 h-112 w-md rounded-full bg-teal-500/15 opacity-35 blur-[120px] dark:opacity-45" />
-        <div class="absolute inset-0 bg-[radial-gradient(rgba(15,23,42,0.06)_1px,transparent_1px)] [background-size:24px_24px] dark:bg-[radial-gradient(rgba(148,163,184,0.08)_1px,transparent_1px)]" />
+        <div class="absolute -bottom-48 left-1/3 h-112 w-md rounded-full bg-teal-500/15 opacity-35 blur-[120px] dark:opacity-45" />
+        <div class="absolute inset-0 bg-[radial-gradient(rgba(15,23,42,0.06)_1px,transparent_1px)] `bg-size-[24px_24px] dark:bg-[radial-gradient(rgba(148,163,184,0.08)_1px,transparent_1px)]" />
       </div>
 
       {/* Sticky frosted-glass navigation bar */}
@@ -391,7 +391,7 @@ export default function LandingPage(props: LandingPageProps) {
                   when={props.authenticated}
                   fallback={
                     <div class="overflow-hidden rounded-xs border border-neutral-200/90 bg-white/90 shadow-[0_12px_40px_-12px_rgba(15,23,42,0.16)] backdrop-blur-2xl dark:border-emerald-500/20 dark:bg-slate-900/75 dark:shadow-[0_16px_48px_-12px_rgba(0,0,0,0.65)]">
-                      <div class="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+                      <div class="h-1 w-full bg-linear-to-r from-emerald-500 via-teal-500 to-sky-500" />
                       <div class="p-5 sm:p-6">
                         <div class="flex items-start justify-between gap-3">
                           <div>
@@ -406,7 +406,7 @@ export default function LandingPage(props: LandingPageProps) {
                         <div class="mt-5 space-y-2.5">
                           <a
                             href={LOGIN_PATH}
-                            class="group flex items-start gap-3 rounded-xs border border-emerald-500/25 bg-emerald-500/[0.06] p-3.5 transition-all duration-150 hover:border-emerald-500/50 hover:bg-emerald-500/10"
+                            class="group flex items-start gap-3 rounded-xs border border-emerald-500/25 bg-emerald-500/6 p-3.5 transition-all duration-150 hover:border-emerald-500/50 hover:bg-emerald-500/10"
                           >
                             <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xs bg-emerald-600 text-white shadow-xs">
                               <LogIn class="size-4" />
@@ -424,7 +424,7 @@ export default function LandingPage(props: LandingPageProps) {
 
                           <a
                             href={TELEGRAM_TUTORIAL_PATH}
-                            class="group flex items-start gap-3 rounded-xs border border-sky-500/25 bg-sky-500/[0.06] p-3.5 transition-all duration-150 hover:border-sky-500/50 hover:bg-sky-500/10"
+                            class="group flex items-start gap-3 rounded-xs border border-sky-500/25 bg-sky-500/6 p-3.5 transition-all duration-150 hover:border-sky-500/50 hover:bg-sky-500/10"
                           >
                             <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xs bg-sky-600 text-white shadow-xs">
                               <Send class="size-4" />
@@ -442,7 +442,7 @@ export default function LandingPage(props: LandingPageProps) {
 
                           <a
                             href="/authentification/account-acquisition-request"
-                            class="group flex items-start gap-3 rounded-xs border border-neutral-200/90 bg-white/80 p-3.5 transition-all duration-150 hover:border-teal-500/40 hover:bg-teal-500/[0.05] dark:border-slate-800 dark:bg-slate-950/50"
+                            class="group flex items-start gap-3 rounded-xs border border-neutral-200/90 bg-white/80 p-3.5 transition-all duration-150 hover:border-teal-500/40 hover:bg-teal-500/5 dark:border-slate-800 dark:bg-slate-950/50"
                           >
                             <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xs bg-teal-500/15 text-teal-700 dark:text-teal-300">
                               <UserPlus class="size-4" />
@@ -460,7 +460,7 @@ export default function LandingPage(props: LandingPageProps) {
 
                           <a
                             href="/authentification/forgot-password"
-                            class="group flex items-start gap-3 rounded-xs border border-neutral-200/90 bg-white/80 p-3.5 transition-all duration-150 hover:border-amber-500/40 hover:bg-amber-500/[0.05] dark:border-slate-800 dark:bg-slate-950/50"
+                            class="group flex items-start gap-3 rounded-xs border border-neutral-200/90 bg-white/80 p-3.5 transition-all duration-150 hover:border-amber-500/40 hover:bg-amber-500/5 dark:border-slate-800 dark:bg-slate-950/50"
                           >
                             <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xs bg-amber-500/15 text-amber-700 dark:text-amber-300">
                               <KeyRound class="size-4" />
@@ -482,7 +482,7 @@ export default function LandingPage(props: LandingPageProps) {
                 >
                   {/* Authenticated user workspace card */}
                   <div class="overflow-hidden rounded-xs border border-emerald-500/30 bg-white/95 shadow-[0_12px_40px_-12px_rgba(16,185,129,0.25)] backdrop-blur-2xl dark:bg-slate-900/80 dark:shadow-[0_16px_48px_-12px_rgba(0,0,0,0.7)]">
-                    <div class="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+                    <div class="h-1.5 w-full bg-linear-to-r from-emerald-500 via-teal-500 to-sky-500" />
                     <div class="p-6">
                       <div class="inline-flex items-center gap-2 rounded-xs border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                         <span class="size-1.5 rounded-full bg-emerald-500" />
@@ -490,7 +490,7 @@ export default function LandingPage(props: LandingPageProps) {
                       </div>
 
                       <div class="mt-5 flex items-center gap-4">
-                        <div class="flex size-14 shrink-0 items-center justify-center rounded-xs bg-gradient-to-br from-emerald-600 to-teal-600 text-lg font-bold text-white shadow-sm">
+                        <div class="flex size-14 shrink-0 items-center justify-center rounded-xs bg-linear-to-br from-emerald-600 to-teal-600 text-lg font-bold text-white shadow-sm">
                           {getInitials(props.userName)}
                         </div>
                         <div class="min-w-0">
@@ -541,7 +541,7 @@ export default function LandingPage(props: LandingPageProps) {
 
         {/* Telegram Bot Self-Service Spotlight */}
         <section class="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-12">
-          <div class="relative overflow-hidden rounded-xs border border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-white/95 to-emerald-500/10 p-6 shadow-sm backdrop-blur-xl sm:p-8 dark:from-sky-950/65 dark:via-slate-900/85 dark:to-emerald-950/45">
+          <div class="relative overflow-hidden rounded-xs border border-sky-500/30 bg-linear-to-br from-sky-500/10 via-white/95 to-emerald-500/10 p-6 shadow-sm backdrop-blur-xl sm:p-8 dark:from-sky-950/65 dark:via-slate-900/85 dark:to-emerald-950/45">
             <div class="grid items-center gap-6 lg:grid-cols-12">
               <div class="space-y-3 lg:col-span-8">
                 <div class="inline-flex items-center gap-2 rounded-xs border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">
@@ -637,7 +637,7 @@ export default function LandingPage(props: LandingPageProps) {
                   id={`guide-${guide.id}`}
                   class="overflow-hidden rounded-xs border border-neutral-200/90 bg-white/90 shadow-xs backdrop-blur-xl transition-all duration-200 hover:border-neutral-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/65 dark:hover:border-slate-700"
                 >
-                  <div class={['h-1 w-full bg-gradient-to-r', guide.accentBar]} />
+                  <div class={['h-1 w-full bg-linear-to-r', guide.accentBar]} />
                   <div class="p-6 sm:p-7">
                     {/* Card Header */}
                     <div class="flex flex-col gap-4 border-b border-neutral-200/80 pb-5 lg:flex-row lg:items-start lg:justify-between dark:border-slate-800">
@@ -740,7 +740,7 @@ export default function LandingPage(props: LandingPageProps) {
 
         {/* PMB (New Student Admissions) Banner */}
         <section class="mx-auto max-w-6xl px-4 pb-14 sm:px-6 sm:pb-18">
-          <div class="relative overflow-hidden rounded-xs border border-emerald-500/30 bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 p-7 text-white shadow-lg sm:p-10">
+          <div class="relative overflow-hidden rounded-xs border border-emerald-500/30 bg-linear-to-br from-emerald-600 via-teal-700 to-slate-900 p-7 text-white shadow-lg sm:p-10">
             <div class="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-white/10 blur-3xl" />
             <div class="pointer-events-none absolute -bottom-20 left-1/3 size-56 rounded-full bg-sky-400/20 blur-3xl" />
 

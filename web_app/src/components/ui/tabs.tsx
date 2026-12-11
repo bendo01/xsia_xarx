@@ -13,7 +13,7 @@ export const TabsList = (p: { class?: string; children: JSX.Element }) => (
 export const TabsTrigger = (p: { value: string; class?: string; children: JSX.Element }) => (
   <KTabs.Trigger
     value={p.value}
-    class={cn('relative z-10 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xs px-3 py-1 text-sm font-medium transition-colors data-[selected]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', p.class)}
+    class={cn('relative z-10 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xs px-3 py-1 text-sm font-medium transition-colors data-selected:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', p.class)}
   >
     {p.children}
   </KTabs.Trigger>

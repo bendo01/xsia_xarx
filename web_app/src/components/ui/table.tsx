@@ -23,7 +23,7 @@ export function Table(props: P<JSX.HTMLAttributes<HTMLTableElement>> & { stacked
     >
       <table
         data-stacked={stacked() ? '' : undefined}
-        class={cn('group/table w-full caption-bottom text-sm max-sm:group-data-[stacked]/table:block', props.class)}
+        class={cn('group/table w-full caption-bottom text-sm max-sm:group-data-stacked/table:block', props.class)}
         {...rest}
       />
     </div>
@@ -31,13 +31,13 @@ export function Table(props: P<JSX.HTMLAttributes<HTMLTableElement>> & { stacked
 }
 export const TableHeader = (p: P<JSX.HTMLAttributes<HTMLTableSectionElement>>) => {
   const rest = omit(p, 'class');
-  return <thead class={cn('bg-muted/50 [&_tr]:border-b max-sm:group-data-[stacked]/table:sr-only', p.class)} {...rest} />;
+  return <thead class={cn('bg-muted/50 [&_tr]:border-b max-sm:group-data-stacked/table:sr-only', p.class)} {...rest} />;
 };
 export const TableBody = (p: P<JSX.HTMLAttributes<HTMLTableSectionElement>>) => {
   const rest = omit(p, 'class');
   return (
     <tbody
-      class={cn('[&_tr:last-child]:border-0 max-sm:group-data-[stacked]/table:block max-sm:group-data-[stacked]/table:[&_tr:last-child]:border', p.class)}
+      class={cn('[&_tr:last-child]:border-0 max-sm:group-data-stacked/table:block max-sm:group-data-stacked/table:[&_tr:last-child]:border', p.class)}
       {...rest}
     />
   );
@@ -47,7 +47,7 @@ export const TableRow = (p: P<JSX.HTMLAttributes<HTMLTableRowElement>>) => {
   return (
     <tr
       class={cn(
-        'border-b border-border transition-colors hover:bg-muted/50 max-sm:group-data-[stacked]/table:mb-3 max-sm:group-data-[stacked]/table:block max-sm:group-data-[stacked]/table:rounded-xs max-sm:group-data-[stacked]/table:border max-sm:group-data-[stacked]/table:bg-card max-sm:group-data-[stacked]/table:p-3',
+        'border-b border-border transition-colors hover:bg-muted/50 max-sm:group-data-stacked/table:mb-3 max-sm:group-data-stacked/table:block max-sm:group-data-stacked/table:rounded-xs max-sm:group-data-stacked/table:border max-sm:group-data-stacked/table:bg-card max-sm:group-data-stacked/table:p-3',
         p.class,
       )}
       {...rest}
@@ -64,7 +64,7 @@ export const TableCell = (p: P<JSX.TdHTMLAttributes<HTMLTableCellElement>> & { l
     <td
       data-label={p.label}
       class={cn(
-        'px-3 py-2.5 align-middle max-sm:group-data-[stacked]/table:flex max-sm:group-data-[stacked]/table:items-center max-sm:group-data-[stacked]/table:justify-between max-sm:group-data-[stacked]/table:gap-3 max-sm:group-data-[stacked]/table:px-0 max-sm:group-data-[stacked]/table:py-1.5 max-sm:group-data-[stacked]/table:text-end max-sm:group-data-[stacked]/table:before:shrink-0 max-sm:group-data-[stacked]/table:before:text-start max-sm:group-data-[stacked]/table:before:text-xs max-sm:group-data-[stacked]/table:before:font-medium max-sm:group-data-[stacked]/table:before:uppercase max-sm:group-data-[stacked]/table:before:tracking-wide max-sm:group-data-[stacked]/table:before:text-muted-foreground-1 max-sm:group-data-[stacked]/table:before:content-[attr(data-label)]',
+        'px-3 py-2.5 align-middle max-sm:group-data-stacked/table:flex max-sm:group-data-stacked/table:items-center max-sm:group-data-stacked/table:justify-between max-sm:group-data-stacked/table:gap-3 max-sm:group-data-stacked/table:px-0 max-sm:group-data-stacked/table:py-1.5 max-sm:group-data-stacked/table:text-end max-sm:group-data-stacked/table:before:shrink-0 max-sm:group-data-stacked/table:before:text-start max-sm:group-data-stacked/table:before:text-xs max-sm:group-data-stacked/table:before:font-medium max-sm:group-data-stacked/table:before:uppercase max-sm:group-data-stacked/table:before:tracking-wide max-sm:group-data-stacked/table:before:text-muted-foreground-1 max-sm:group-data-stacked/table:before:content-[attr(data-label)]',
         p.class,
       )}
       {...rest}

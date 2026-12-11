@@ -4,5 +4,5 @@ import { cn } from '../../lib/utils';
 
 export function Skeleton(props: Omit<JSX.HTMLAttributes<HTMLDivElement>, 'class'> & { class?: string }) {
   const rest = omit(props, 'class');
-  return <div class={cn('animate-pulse rounded-xs bg-muted', props.class)} {...rest} />;
+  return <div class={cn('animate-pulse rounded-xs bg-surface', props.class)} {...rest} />;
 }

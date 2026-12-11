@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadPersonStatistics, requireAdministrator, resolveAnyInstitution } from './administrator';
+import {
+  loadAdministratorInstitutionAnalytics,
+  loadAdministratorSystemAnalytics,
+  loadPersonStatistics,
+  requireAdministrator,
+  resolveAnyInstitution,
+} from './administrator';
 import type { AuthState } from './auth';
 
 const MINE = '11111111-1111-4111-8111-111111111111';
@@ -33,8 +39,11 @@ describe('resolveAnyInstitution', () => {
   });
 });
 
-describe('loadPersonStatistics', () => {
-  it('is administrator-only', async () => {
-    await expect(loadPersonStatistics(auth({ activeRole: 'rectorat' }))).rejects.toThrow('Forbidden');
+describe('administrator analytics guards', () => {
+  it('are administrator-only', async () => {
+    const nonAdmin = auth({ activeRole: 'rectorat' });
+    await expect(loadPersonStatistics(nonAdmin)).rejects.toThrow('Forbidden');
+    await expect(loadAdministratorSystemAnalytics(nonAdmin)).rejects.toThrow('Forbidden');
+    await expect(loadAdministratorInstitutionAnalytics(nonAdmin)).rejects.toThrow('Forbidden');
   });
 });

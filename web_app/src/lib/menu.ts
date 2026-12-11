@@ -18,6 +18,26 @@ export interface MenuItem {
   group?: string[];
 }
 
+export interface NavItemNode {
+  kind: 'item';
+  item: MenuItem;
+}
+
+export interface NavGroupNode {
+  kind: 'group';
+  /** Stable key formed by joining group path segments with '|', e.g. 'ad.academic|ad.course'. */
+  key: string;
+  /** i18n key for this group's heading. */
+  labelKey: string;
+  /** Nesting depth (0 = top-level group, 1 = subgroup). */
+  depth: number;
+  children: NavNode[];
+  /** Total leaf MenuItem count inside this group (including nested subgroups). */
+  count: number;
+}
+
+export type NavNode = NavItemNode | NavGroupNode;
+
 export const CHANGE_PASSWORD_PATH = '/account/change-password';
 
 const changePassword: MenuItem = {
@@ -44,6 +64,59 @@ export function groupAdminItems(items: MenuItem[]): MenuItem[] {
     by.get(g)!.push(it);
   }
   return order.flatMap((g) => by.get(g)!);
+}
+
+/**
+ * Turn a flat `MenuItem[]` list into a hierarchical tree using each item's `group` path.
+ * Ungrouped items remain top-level `NavItemNode`s; grouped items are nested in order of first appearance.
+ */
+export function buildNavTree(items: MenuItem[]): NavNode[] {
+  const roots: NavNode[] = [];
+  const groups = new Map<string, NavGroupNode>();
+
+  for (const item of items) {
+    const path = item.group?.filter(Boolean) ?? [];
+    if (path.length === 0) {
+      roots.push({ kind: 'item', item });
+      continue;
+    }
+
+    let container = roots;
+    let prefix = '';
+    for (let depth = 0; depth < path.length; depth++) {
+      const seg = path[depth];
+      prefix = prefix ? `${prefix}|${seg}` : seg;
+      let node = groups.get(prefix);
+      if (!node) {
+        node = { kind: 'group', key: prefix, labelKey: seg, depth, children: [], count: 0 };
+        groups.set(prefix, node);
+        container.push(node);
+      }
+      node.count += 1;
+      container = node.children;
+    }
+    container.push({ kind: 'item', item });
+  }
+
+  return roots;
+}
+
+/** Keys of every ancestor nav group that contains an active item for `pathname`. */
+export function activeGroupKeys(nodes: NavNode[], pathname: string): Set<string> {
+  const out = new Set<string>();
+  const visit = (list: NavNode[], ancestors: string[]): void => {
+    for (const n of list) {
+      if (n.kind === 'item') {
+        if (isMenuItemActive(n.item, pathname)) {
+          for (const k of ancestors) out.add(k);
+        }
+      } else {
+        visit(n.children, [...ancestors, n.key]);
+      }
+    }
+  };
+  visit(nodes, []);
+  return out;
 }
 
 /**
