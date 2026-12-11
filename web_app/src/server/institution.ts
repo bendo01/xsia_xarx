@@ -8,7 +8,7 @@ import { loadScheduleNames } from './crud';
 import { isUuid } from '../lib/validation';
 import { SORTS, loadUnitDashboard, teachUnit, type StudentFilter } from './unit';
 import { withData, meanLine, sumLines, sumSlices, totalsPerCategory, trimTrailingEmpty } from '../lib/analytics';
-import { lineFromOption, slicesFromOption } from '../lib/unit-dashboard';
+import { lineFromOption, rowsFromDataset, slicesFromOption } from '../lib/unit-dashboard';
 
 type Raw = Record<string, any>;
 
@@ -374,6 +374,7 @@ export interface Program {
   education: string;
   parent: string;
   active: boolean;
+  feederSynced: boolean;
 }
 
 /** The institution's study programs, A-Z. */
@@ -388,6 +389,7 @@ export async function loadInstitutionPrograms(institutionId: string): Promise<Pr
       education: String(u.education?.name ?? ''),
       parent: String(u.parent?.name ?? ''),
       active: u.is_active !== false,
+      feederSynced: Boolean(u.feeder_id),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -435,6 +437,10 @@ export async function loadInstitutionProgram(institutionId: string, scope: strin
 }
 
 const lastPositive = (values: number[]) => values.filter((v) => v > 0).at(-1) ?? null;
+const prevPositive = (values: number[]) => {
+  const pos = values.filter((v) => v > 0);
+  return pos.length > 1 ? pos[pos.length - 2] : null;
+};
 
 /**
  * The executive view of the institution: every study program's own dashboard rolled up into totals,
@@ -457,6 +463,8 @@ export async function loadInstitutionAnalytics(institutionId: string, scope: str
     const sl = d ? trimTrailingEmpty(lineFromOption(d.student_academic_year_chart)) : null;
     const gl = d ? trimTrailingEmpty(lineFromOption(d.average_gpa_trend)) : null;
     const periods = totalsPerCategory(sl).filter((v) => v > 0);
+    const lecturers = d ? slicesFromOption(d.lecturer_academic_group_distribution).reduce((a, b) => a + b.value, 0) : 0;
+    const gpaValues = gl?.series[0]?.values ?? [];
     return {
       ...p,
       loaded: d !== null,
@@ -465,27 +473,44 @@ export async function loadInstitutionAnalytics(institutionId: string, scope: str
       courses: Number(d?.matakuliah?.total_matakuliah) || 0,
       credits: Number(d?.matakuliah?.total_credit) || 0,
       curricula: Number(d?.total_curriculum) || 0,
-      gpa: gl ? lastPositive(gl.series[0]?.values ?? []) : null,
-      lecturers: d ? slicesFromOption(d.lecturer_academic_group_distribution).reduce((a, b) => a + b.value, 0) : 0,
+      staff: Array.isArray(d?.staffes) ? d.staffes.length : 0,
+      gpa: gl ? lastPositive(gpaValues) : null,
+      gpaPrev: gl ? prevPositive(gpaValues) : null,
+      lecturers,
+      studentLecturerRatio: lecturers > 0 ? Math.round((headcount / lecturers) * 10) / 10 : null,
     };
   });
 
+  const totalStudents = perProgram.reduce((acc, r) => acc + r.students, 0);
+  const totalLecturers = perProgram.reduce((acc, r) => acc + r.lecturers, 0);
   const gpas = perProgram.map((r) => r.gpa).filter((g): g is number => g !== null);
+  const unweightedGpa = gpas.length ? gpas.reduce((a, b) => a + b, 0) / gpas.length : null;
+  const weightedNum = perProgram.reduce((acc, r) => (r.gpa !== null && r.students > 0 ? acc + r.gpa * r.students : acc), 0);
+  const weightedDen = perProgram.reduce((acc, r) => (r.gpa !== null && r.students > 0 ? acc + r.students : acc), 0);
+  const weightedGpa = weightedDen > 0 ? weightedNum / weightedDen : unweightedGpa;
+
   return {
     institutionName: String(ok.find((r) => r.d.institution?.name)?.d.institution?.name ?? ''),
     failed: rows.filter((r) => r.failed).length,
     totals: {
       programs: perProgram.length,
       active: perProgram.filter((r) => r.active).length,
-      students: perProgram.reduce((s, r) => s + r.students, 0),
-      courses: perProgram.reduce((s, r) => s + r.courses, 0),
-      credits: perProgram.reduce((s, r) => s + r.credits, 0),
-      lecturers: perProgram.reduce((s, r) => s + r.lecturers, 0),
-      gpa: gpas.length ? gpas.reduce((a, b) => a + b, 0) / gpas.length : null,
+      feederSynced: perProgram.filter((r) => r.feederSynced).length,
+      students: totalStudents,
+      courses: perProgram.reduce((acc, r) => acc + r.courses, 0),
+      credits: perProgram.reduce((acc, r) => acc + r.credits, 0),
+      curricula: perProgram.reduce((acc, r) => acc + r.curricula, 0),
+      staff: perProgram.reduce((acc, r) => acc + r.staff, 0),
+      lecturers: totalLecturers,
+      studentLecturerRatio: totalLecturers > 0 ? Math.round((totalStudents / totalLecturers) * 10) / 10 : null,
+      gpa: unweightedGpa,
+      weightedGpa,
     },
     studentTrend: trimTrailingEmpty(sumLines(lines('student_academic_year_chart'))),
     registrantTrend: trimTrailingEmpty(sumLines(lines('registered_student_academic_year_chart'))),
     gpaTrend: withData(trimTrailingEmpty(meanLine(lines('average_gpa_trend'), 'IPK'))),
+    religionTrend: withData(trimTrailingEmpty(sumLines(lines('student_religion_distribution')))),
+    studentRegions: sumSlices(ok.map((r) => rowsFromDataset(r.d.student_regency_distribution || r.d.student_sub_district_distribution))),
     lecturerGroups: sumSlices(ok.map((r) => slicesFromOption(r.d.lecturer_academic_group_distribution))),
     lecturerRanks: sumSlices(ok.map((r) => slicesFromOption(r.d.lecturer_academic_rank_distribution))),
     courseCategories: sumSlices(ok.map((r) => slicesFromOption(r.d.course_category_distribution))),

@@ -1,7 +1,7 @@
 import { Title } from '@solidjs/meta';
 import type { RouteDefinition } from '@solidjs/router';
 import { useParams, useSearchParams } from '@solidjs/router';
-import { Errored, Show, createMemo, isPending } from 'solid-js';
+import { Errored, For, Show, createMemo, isPending } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 
 import InstitutionDashboard from '../../../../components/rectorat/InstitutionDashboard';
@@ -12,6 +12,17 @@ import { getInstitutionAnalytics, getInstitutionProgram, getInstitutionSummary }
 
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
+
+const NAV_LINKS = [
+  { href: '#overview', label: 'rt.navOverview' },
+  { href: '#trends', label: 'rt.navTrends' },
+  { href: '#programs', label: 'rt.navPrograms' },
+  { href: '#faculties', label: 'rt.navFaculties' },
+  { href: '#demographics', label: 'rt.navDemographics' },
+  { href: '#lecturers', label: 'rt.navLecturers' },
+  { href: '#directory', label: 'rt.navDirectory' },
+  { href: '#program-detail', label: 'rt.navDrilldown' },
+];
 
 export const route = {
   preload: ({ params }) => {
@@ -45,11 +56,26 @@ export default function InstitutionHome() {
         <PageHeader
           title={t('rt.dashboardInstitusi')}
           description={[data().institutionName, t('rt.ringkasanSeluruhProgramStudiStatistikMahasiswa')].filter(Boolean).join(' · ')}
+          actions={
+            <nav aria-label={t('rt.dashboardInstitusi')} class="flex flex-wrap gap-1.5">
+              <For each={NAV_LINKS}>
+                {(n) => (
+                  <a
+                    href={n.href}
+                    class="rounded-xs border border-card-line bg-surface px-2.5 py-1 text-xs font-medium text-surface-foreground transition-colors hover:bg-surface-hover hover:text-primary"
+                  >
+                    {t(n.label)}
+                  </a>
+                )}
+              </For>
+            </nav>
+          }
         />
         <InstitutionDashboard
           institutionId={params.id as string}
           data={data()}
           statuses={summary().studentsByStatus}
+          summary={summary()}
           query={one(q().q)}
           selectedId={selectedId()}
         >
