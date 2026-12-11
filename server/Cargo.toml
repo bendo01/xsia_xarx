@@ -119,7 +119,7 @@ aes-gcm = "0.10"
 rpassword = "7"
 teloxide = { version = "0.17.0", features = ["macros"] }
 log = "0.4"
-pretty_env_logger = "0.5"
+# pretty_env_logger = "0.5"
 
 [dev-dependencies]
 serial_test = { version = "4.0" }

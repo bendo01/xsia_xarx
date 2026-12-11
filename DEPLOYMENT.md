@@ -22,7 +22,7 @@ Replace `app.example.ac.id` / `api.example.ac.id` with your real domains everywh
 > - The API reads `.env` from its **working directory** and resolves `public/...` paths (logos, signatures, uploads) **relative to it**. The systemd unit must set `WorkingDirectory` to the folder containing `.env` and `public/`.
 > - The [PGMQ](https://github.com/pgmq/pgmq) email worker runs inside the API process — no separate worker service is needed. Redis is **not** required.
 > - PDF generation uses headless Chrome/Chromium (`CHROME_BIN`).
-> - Client `VITE_*` / `CURRENT_*` variables are **baked in at build time**. Rebuild the client whenever they change.
+> - Frontend `VITE_*` variables (`VITE_APP_NAME`, `VITE_INSTITUTION_CODE`, `VITE_CURRENT_INSTITUTION_ID`) are **baked in at build time**. Server-side frontend variables (`SESSION_SECRET`, `API_SERVER_URL`) live in `web_app/.env` on the server and are read at boot.
 
 ---
 
@@ -74,7 +74,7 @@ Directory layout used in this guide:
 /var/www/ferron/xsia_xarx/
 ├── src/                 # git checkout (build happens here)
 ├── server/              # runtime: xsia_xarx binary, migration binary, .env, public/, logs/
-└── client/              # runtime: .output/ (SolidStart SSR build)
+└── web_app/             # runtime: dist/ (Solid 2.0 SSR build), .env (SESSION_SECRET, API_SERVER_URL)
 
 /var/lib/xsia/           # home of the xsia user: ~/.cargo, ~/.rustup, ~/.bun
 ```
@@ -174,8 +174,8 @@ Install as the `xsia` user so builds don't run as root. (Alternatively, compile 
 # Rust (stable; the crate needs >= 1.97.1)
 sudo -u xsia -H bash -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
 
-# Bun — package manager, build runner, AND the runtime for the SolidStart SSR server (packageManager = bun@1.4.3)
-# Vite+ (`vp`) needs no global install — it's a client dev dependency installed by `bun install`
+# Bun — package manager, build runner, AND the runtime for the Solid 2.0 SSR server (packageManager = bun@1.4.5)
+# Vite needs no global install — it's a web_app dev dependency installed by `bun install`
 sudo -u xsia -H bash -c 'curl -fsSL https://bun.sh/install | bash'
 
 # SELinux: files under /var/lib get var_lib_t, which systemd won't execute (xsia-web fails with status=203/EXEC)
@@ -183,7 +183,7 @@ sudo semanage fcontext -a -t bin_t '/var/lib/xsia/\.bun/bin(/.*)?'
 sudo restorecon -Rv /var/lib/xsia/.bun/bin
 ```
 
-> ℹ️ Node.js is **not** needed. [Bun](https://github.com/oven-sh/bun) runs the client build (`bun --bun run build` forces Bun to run `vp`, whose shebang asks for `node`), the SSR server (`bun .output/server/index.mjs`), and `client/scripts/extract-api-usage.mjs` for the `utility:generate-permission-from-client` task.
+> ℹ️ Node.js is **not** needed. [Bun](https://github.com/oven-sh/bun) runs the frontend build (`bun --bun run build` forces Bun to run `vite`, whose shebang asks for `node`), the SSR server (`bun --env-file=.env dist/server/node.js`), and `web_app/scripts/extract-api-usage.mjs` for the `utility:generate-permission-from-client` task.
 
 Helper to run commands as `xsia` with the toolchains on `PATH` (used throughout this guide):
 
@@ -242,7 +242,7 @@ asxsia 'autocrop --version && docling --version'
 
 ```bash
 sudo -u xsia git clone <YOUR_GIT_REMOTE_URL> /var/www/ferron/xsia_xarx/src
-sudo -u xsia mkdir -p /var/www/ferron/xsia_xarx/server/logs /var/www/ferron/xsia_xarx/client
+sudo -u xsia mkdir -p /var/www/ferron/xsia_xarx/server/logs /var/www/ferron/xsia_xarx/web_app
 ```
 
 ---
@@ -387,7 +387,7 @@ asxsia 'cd /var/www/ferron/xsia_xarx/server && ./migration up'              # re
 asxsia 'cd /var/www/ferron/xsia_xarx/server && ./migration status'
 
 # Sync permissions / roles from the client route definitions (needs the client source)
-asxsia 'cd /var/www/ferron/xsia_xarx/src/server && cp /var/www/ferron/xsia_xarx/server/.env . && cargo run --release -- task utility:generate-permission-from-client --prune'
+asxsia 'cd /var/www/ferron/xsia_xarx/src/server && cp /var/www/ferron/xsia_xarx/server/.env . && cargo run --release -- task utility:generate-permission-from-client --client ../web_app --prune'
 
 # List all available tasks (e.g. feeder master-data sync)
 asxsia 'cd /var/www/ferron/xsia_xarx/server && ./xsia_xarx task'
@@ -576,44 +576,51 @@ The chatbot page also shows the backend of the loaded model next to "Model loade
 
 ## 7. Build & configure the frontend
 
-### A. Make the build emit a runnable server (one-time code change)
+`web_app/` is a Solid 2.0 fullstack app (`@solidjs/vite-plugin` with `start: { nodeServer: true }`). `vite build` emits static assets to `dist/client/` and the Node/Bun SSR server to `dist/server/node.js`. Every variable is validated against `web_app/env.ts`:
 
-The client builds with [Vite+](https://github.com/voidzero-dev/vite-plus): every `client/package.json` script calls its `vp` CLI (`bun run build` → `vp build`), and `vite` is aliased to `@voidzero-dev/vite-plus-core`. `package.json` starts production with `bun .output/server/index.mjs`, but the current `vite.config.ts` does not register the Nitro plugin, so `vp build` only produces `dist/` (no standalone server). Add Nitro to the non-test plugin list in `client/vite.config.ts` and commit it:
+- **`VITE_*` variables** (`VITE_APP_NAME`, `VITE_INSTITUTION_CODE`, `VITE_CURRENT_INSTITUTION_ID`) are public and **baked into the bundle at build time**.
+- **Server variables** (`SESSION_SECRET`, `API_SERVER_URL`) are **read from the process environment at boot** — never baked into build artifacts. The browser talks only to `web_app`; `web_app` talks to the Rust API over `API_SERVER_URL` (default `http://127.0.0.1:5800/api/v1`).
 
-```ts
-import { nitro } from "nitro/vite";
-// ...
-plugins: lazyPlugins(() =>
-  isTest
-    ? [solidPlugin()]
-    : [institutionAssetsPlugin(), solidStart({ devOverlay: false }), nitro(), tailwindcss()],
-),
-```
-
-After this, `bun --bun run build` writes `client/.output/` (verify locally: `bun --bun run build && bun run start`). Nitro's default `node-server` output runs as-is on Bun.
-
-### B. Production client `.env`
-
-These values are compiled into the bundle:
+### A. Build-time `web_app/.env` (when building on the server)
 
 ```bash
-sudo -u xsia tee /var/www/ferron/xsia_xarx/src/client/.env >/dev/null <<'EOF'
-CURRENT_INSTITUTION_ID="ed7e8c02-451b-4548-aa81-26b8d0b7fdec"
-CURRENT_INSTITUTION_CODE="092010"
-VITE_API_SERVER_URL="https://api.example.ac.id/api/v1/"
-VITE_SERVER_URL="https://api.example.ac.id/"
-VITE_WEB_SOCKET_SERVER_URL="wss://api.example.ac.id/api/v1/realtime/ws"
+sudo -u xsia tee /var/www/ferron/xsia_xarx/src/web_app/.env >/dev/null <<'EOF'
 VITE_APP_NAME="XARX"
-VITE_APP_TYPE="xarx"
+VITE_INSTITUTION_CODE="092010"
+VITE_CURRENT_INSTITUTION_ID="ed7e8c02-451b-4548-aa81-26b8d0b7fdec"
 EOF
+```
+
+### B. Runtime `web_app/.env` (created once on the server)
+
+Generate a signing secret with `openssl rand -base64 32` (at least 32 characters; comma-separated newest-first for rotation):
+
+```bash
+sudo -u xsia tee /var/www/ferron/xsia_xarx/web_app/.env >/dev/null <<'EOF'
+SESSION_SECRET="REPLACE_WITH_OPENSSL_RAND_BASE64_32"
+API_SERVER_URL="http://127.0.0.1:5800/api/v1"
+EOF
+sudo chown xsia:xsia /var/www/ferron/xsia_xarx/web_app/.env
+sudo chmod 600 /var/www/ferron/xsia_xarx/web_app/.env
 ```
 
 ### C. Build and install
 
+`dist/server/node.js` imports its npm deps as bare specifiers, so we bundle it with `bun build` into the runtime `dist/server/` directory (no `node_modules` needed in runtime):
+
 ```bash
-asxsia 'cd /var/www/ferron/xsia_xarx/src/client && bun install --frozen-lockfile && bun --bun run build'   # → vp build, run by Bun
-sudo -u xsia rm -rf /var/www/ferron/xsia_xarx/client/.output
-sudo -u xsia cp -a /var/www/ferron/xsia_xarx/src/client/.output /var/www/ferron/xsia_xarx/client/
+asxsia 'cd /var/www/ferron/xsia_xarx/src/web_app && bun install --frozen-lockfile && bun --bun run build'
+asxsia '
+  rm -rf /var/www/ferron/xsia_xarx/web_app/dist.new
+  mkdir -p /var/www/ferron/xsia_xarx/web_app/dist.new
+  cp -a /var/www/ferron/xsia_xarx/src/web_app/dist/client /var/www/ferron/xsia_xarx/web_app/dist.new/
+  cd /var/www/ferron/xsia_xarx/src/web_app
+  bun build dist/server/node.js --target=node --outdir /var/www/ferron/xsia_xarx/web_app/dist.new/server --splitting --define '''process.env.NODE_ENV="production"'''
+  printf "%s
+" "{"type":"module"}" > /var/www/ferron/xsia_xarx/web_app/dist.new/package.json
+  rm -rf /var/www/ferron/xsia_xarx/web_app/dist
+  mv /var/www/ferron/xsia_xarx/web_app/dist.new /var/www/ferron/xsia_xarx/web_app/dist
+'
 ```
 
 ---
@@ -665,8 +672,8 @@ Wants=network-online.target
 Type=simple
 User=xsia
 Group=xsia
-WorkingDirectory=/var/www/ferron/xsia_xarx/client
-ExecStart=/var/lib/xsia/.bun/bin/bun .output/server/index.mjs
+WorkingDirectory=/var/www/ferron/xsia_xarx/web_app
+ExecStart=/var/lib/xsia/.bun/bin/bun --env-file=.env dist/server/node.js
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=3000
@@ -1033,7 +1040,7 @@ asxsia "cd $SRC/server && cargo build --release --locked"
 asxsia "cd $SRC/server/migration && cargo build --release --locked"
 
 # Frontend
-asxsia "cd $SRC/client && bun install --frozen-lockfile && bun --bun run build"
+asxsia "cd $SRC/web_app && bun install --frozen-lockfile && bun --bun run build"
 
 # Python tools (optional — upgrade autocrop / docling)
 # asxsia "uv tool upgrade --all"
@@ -1053,9 +1060,12 @@ chown -R xsia:xsia $RUN/server/public
 
 asxsia "cd $RUN/server && ./migration up"
 
-rm -rf $RUN/client/.output.new && cp -a $SRC/client/.output $RUN/client/.output.new
-rm -rf $RUN/client/.output && mv $RUN/client/.output.new $RUN/client/.output
-chown -R xsia:xsia $RUN/client
+rm -rf $RUN/web_app/dist.new && mkdir -p $RUN/web_app/dist.new
+cp -a $SRC/web_app/dist/client $RUN/web_app/dist.new/
+asxsia "cd $SRC/web_app && bun build dist/server/node.js --target=node --outdir $RUN/web_app/dist.new/server --splitting --define 'process.env.NODE_ENV=\"production\"'"
+printf '%s\n' '{"type":"module"}' > $RUN/web_app/dist.new/package.json
+rm -rf $RUN/web_app/dist && mv $RUN/web_app/dist.new $RUN/web_app/dist
+chown -R xsia:xsia $RUN/web_app/dist
 
 systemctl restart xsia-api xsia-web
 sleep 3
@@ -1076,24 +1086,25 @@ Compiling on the server needs Rust, lots of RAM and a long first build. Instead 
 
 ### Quick path: `deploy/build-release.sh`
 
-Steps A–D below are automated by one script. Put the production client values (the file from A) in e.g. `~/xsia-client.env`, then:
+Steps A–D below are automated by one script. Put the production `web_app` build-time values (the `VITE_*` file from A) in e.g. `~/xsia-web-app.env`, then:
 
 ```bash
 sudo systemctl start docker                      # if the daemon isn't running
-ENGINE="sudo docker" deploy/build-release.sh --client-env ~/xsia-client.env main
+ENGINE="sudo docker" deploy/build-release.sh --web-app-env ~/xsia-web-app.env main
 # Output: ~/xsia-build/out/xsia_xarx-<commit>.tar.gz
 ```
 
+- `--client-env` is also accepted as a backwards-compatible alias for `--web-app-env`.
 - `ENGINE` defaults to `docker` (or `podman`); use `ENGINE="sudo docker"` if your user isn't in the `docker` group.
   Symptom of the missing prefix: `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`. Either use the prefix, or run `sudo usermod -aG docker $USER` and log in again.
-- Building from the repo with a local client `.env` (when it already holds the production values):
+- Building from the repo with a local `web_app/.env` (when its `VITE_*` values already hold the production values; server-side `SESSION_SECRET` / `API_SERVER_URL` are never baked into the bundle):
 
   ```bash
   cd /path/to/xsia_xarx
-  ENGINE="sudo docker" deploy/build-release.sh --client-env client/.env
+  ENGINE="sudo docker" deploy/build-release.sh --web-app-env web_app/.env
   ```
 
-  The build is long (full release compile of server, migration and client). It must be run in your own terminal if `sudo` asks for a password.
+  The build is long (full release compile of server, migration and `web_app`). It must be run in your own terminal if `sudo` asks for a password.
 - The last argument is the branch, tag or commit to build (default `HEAD`). Uncommitted changes are not included.
 - `BUILD=<dir>` changes the build directory (default `~/xsia-build`); `CARGO_BUILD_JOBS=4` limits memory use.
 - The script ends by checking the binary's libraries against Rocky 10, then prints the `scp` command. Install on the server as in step D.
@@ -1111,17 +1122,13 @@ rm -rf $BUILD/src && mkdir -p $BUILD/src $BUILD/out
 git -C ~/Projects/xsia_xarx archive "$REV" | tar -x -C $BUILD/src
 ```
 
-Put the **production** client values in `$BUILD/src/client/.env`; they are baked into the bundle (same content as [7.B](#b-production-client-env)):
+Put the **production** build-time `VITE_*` values in `$BUILD/src/web_app/.env`; they are baked into the bundle (same content as [7.A](#a-build-time-web_appenv-when-building-on-the-server); server secrets like `SESSION_SECRET` stay on the server in [7.B](#b-runtime-web_appenv-created-once-on-the-server)):
 
 ```bash
-cat > $BUILD/src/client/.env <<'EOF'
-CURRENT_INSTITUTION_ID="ed7e8c02-451b-4548-aa81-26b8d0b7fdec"
-CURRENT_INSTITUTION_CODE="092010"
-VITE_API_SERVER_URL="https://api.example.ac.id/api/v1/"
-VITE_SERVER_URL="https://api.example.ac.id/"
-VITE_WEB_SOCKET_SERVER_URL="wss://api.example.ac.id/api/v1/realtime/ws"
+cat > $BUILD/src/web_app/.env <<'EOF'
 VITE_APP_NAME="XARX"
-VITE_APP_TYPE="xarx"
+VITE_INSTITUTION_CODE="092010"
+VITE_CURRENT_INSTITUTION_ID="ed7e8c02-451b-4548-aa81-26b8d0b7fdec"
 EOF
 ```
 
@@ -1171,18 +1178,22 @@ docker run --rm \
     CARGO_TARGET_DIR=/work/target cargo build --release --locked
     cd migration
     CARGO_TARGET_DIR=/work/target-migration cargo build --release --locked
-    cd /work/src/client
+    cd /work/src/web_app
     bun install --frozen-lockfile
     bun --bun run build
     bun scripts/extract-api-usage.mjs > /work/out/api-usage.json   # for the permission task, see 14.E
 
-    rm -rf /work/out/release && mkdir -p /work/out/release/server/lib /work/out/release/client
+    rm -rf /work/out/release && mkdir -p /work/out/release/server/lib /work/out/release/web_app/dist
     install -m 0755 /work/target/release/xsia_xarx            /work/out/release/server/
     install -m 0755 /work/target-migration/release/migration  /work/out/release/server/
     find /work/target/release -name "libtensorflow*.so*" -exec cp -a {} /work/out/release/server/lib/ \;
-    cp -a /work/src/server/public  /work/out/release/server/
-    cp -a /work/src/client/.output /work/out/release/client/
-    mv /work/out/api-usage.json    /work/out/release/
+    cp -a /work/src/server/public          /work/out/release/server/
+    cp -a /work/src/web_app/dist/client    /work/out/release/web_app/dist/
+    bun build /work/src/web_app/dist/server/node.js \
+      --target=node --outdir /work/out/release/web_app/dist/server \
+      --splitting --define '\''process.env.NODE_ENV="production"'\''
+    printf "%s\n" "{\"type\":\"module\"}" > /work/out/release/web_app/dist/package.json
+    mv /work/out/api-usage.json            /work/out/release/
     chown -R '"$(id -u):$(id -g)"' /work/out
   '
 ```
@@ -1208,12 +1219,13 @@ docker run --rm -v $BUILD/out/release:/r rockylinux/rockylinux:10 \
 | `server/migration` (migration binary) | `server/migration` | tarball | every deploy |
 | `server/lib/libtensorflow*.so*` | `/usr/local/lib64/` | tarball | every deploy |
 | `server/public/` (static assets, PDF logos/signatures) | `server/public/` (never overwrites `public/upload/`) | tarball | every deploy |
-| `client/.output/` (SolidStart SSR build) | `client/.output/` | tarball | every deploy |
+| `web_app/dist/` (Solid 2.0 SSR build + bundled server) | `web_app/dist/` | tarball | every deploy |
 | `api-usage.json` | `server/api-usage.json` | tarball | every deploy |
 | `server/models/multilingual-e5-base/` (≈ 1.1 GB, gitignored) | `server/models/multilingual-e5-base/` | `rsync`, see below | once, or when the model changes |
 | — | `server/.env` | created on the server ([6.C](#c-production-env)) | once |
+| — | `web_app/.env` | created on the server ([7.B](#b-runtime-web_appenv-created-once-on-the-server)) | once |
 
-**Don't copy:** `target/`, the source tree, your dev `server/.env` / `client/.env`, `backups/`, `logs/`. The email template and the i18n files are compiled into the binary. The server creates `server/logs/`, `server/storage/ai/uploads/` and `server/public/upload/` itself.
+**Don't copy:** `target/`, `node_modules/`, the source tree, your dev `server/.env` / `web_app/.env`, `backups/`, `logs/`. The email template and the i18n files are compiled into the binary. The server creates `server/logs/`, `server/storage/ai/uploads/` and `server/public/upload/` itself.
 
 The embedding model isn't in git, so it isn't in the tarball. Copy it once from your dev checkout (or download it on the server with the `hf download` command in [6.B](#b-install-the-runtime-files)):
 
@@ -1267,24 +1279,24 @@ restorecon -R $RUN/server                       # bin_t label (SELinux, see 6.B)
 
 asxsia "cd $RUN/server && ./migration up"
 
-# Frontend
-mkdir -p $RUN/client
-rm -rf $RUN/client/.output.new && cp -a "$STAGE/client/.output" $RUN/client/.output.new
-rm -rf $RUN/client/.output && mv $RUN/client/.output.new $RUN/client/.output
-chown -R xsia:xsia $RUN/client
+# Frontend (preserves runtime $RUN/web_app/.env)
+mkdir -p $RUN/web_app
+rm -rf $RUN/web_app/dist.new && cp -a "$STAGE/web_app/dist" $RUN/web_app/dist.new
+rm -rf $RUN/web_app/dist && mv $RUN/web_app/dist.new $RUN/web_app/dist
+chown -R xsia:xsia $RUN/web_app/dist
 
 systemctl restart xsia-api xsia-web
 sleep 3
 systemctl is-active xsia-api xsia-web
 ```
 
-**First install.** Before the first run, do steps [1](#1-prepare-the-server), [2](#2-install-postgresql-18--extensions), [3](#3-install-build-toolchains-rust-bun) (Bun only) and [4](#4-install-headless-chromium-pdf--python-tools), add the SELinux rule from [6.B](#b-install-the-runtime-files) (the `semanage fcontext` line), and create `server/.env` as in [6.C](#c-production-env). After the script, finish [6.D](#d-run-migrations-and-initial-tasks) (the credential tasks, and the permission sync from 14.E), then [8](#8-systemd-services)–[11](#11-verify). Skip [7](#7-build--configure-the-frontend): the client was built in 14.C (it still needs the Nitro change from 7.A in the committed code). Until the units from step 8 exist, the script's final `systemctl restart` fails; that's expected.
+**First install.** Before the first run, do steps [1](#1-prepare-the-server), [2](#2-install-postgresql-18--extensions), [3](#3-install-build-toolchains-rust-bun) (Bun only) and [4](#4-install-headless-chromium-pdf--python-tools), add the SELinux rule from [6.B](#b-install-the-runtime-files) (the `semanage fcontext` line), create `server/.env` as in [6.C](#c-production-env), and create `web_app/.env` as in [7.B](#b-runtime-web_appenv-created-once-on-the-server). After the script, finish [6.D](#d-run-migrations-and-initial-tasks) (the credential tasks, and the permission sync from 14.E), then [8](#8-systemd-services)–[11](#11-verify). Skip [7.A](#a-build-time-web_appenv-when-building-on-the-server) and [7.C](#c-build-and-install): `web_app` was built in 14.C. Until the units from step 8 exist, the script's final `systemctl restart` fails; that's expected.
 
 **Rollback** works as in [13](#13-updating--redeploying), or reinstall an older tarball (restore the pre-deploy dump if a migration must be undone).
 
 ### E. Permissions sync without the client source
 
-`utility:generate-permission-from-client` normally runs `client/scripts/extract-api-usage.mjs` against the client source, which the server doesn't have. The build step above already ran it and shipped the result as `api-usage.json` (next to the binary, in `server/`). When no client source is found, the task falls back to `./api-usage.json` automatically; `--input <path>` points it at a different file:
+`utility:generate-permission-from-client` normally runs `extract-api-usage.mjs` against the frontend source, which the server doesn't have. The build step above already ran it and shipped the result as `api-usage.json` (next to the binary, in `server/`). When no client source is found, the task falls back to `./api-usage.json` automatically; `--input <path>` points it at a different file:
 
 ```bash
 # uses ./api-usage.json (run from server/)
@@ -1297,7 +1309,7 @@ asxsia 'cd /var/www/ferron/xsia_xarx/server && ./xsia_xarx task utility:generate
 If it fails with `cannot read client API usage file`, the file was not shipped (older deploy). Regenerate it on the workstation and install it:
 
 ```bash
-cd client && bun scripts/extract-api-usage.mjs > /tmp/api-usage.json
+cd web_app && bun scripts/extract-api-usage.mjs > /tmp/api-usage.json
 scp /tmp/api-usage.json you@server:/tmp/
 # on the server
 sudo install -o xsia -g xsia -m 0644 /tmp/api-usage.json /var/www/ferron/xsia_xarx/server/api-usage.json
@@ -1307,7 +1319,7 @@ Use `--area <name>` to limit the sync to one client area and `--dry-run` to prev
 
 **Where the file comes from and where it goes**
 
-- It is not a compile output. It is generated from the client source by `client/scripts/extract-api-usage.mjs`; `deploy/build-release.sh` runs that and ships it in the release.
+- It is not a compile output. It is generated from the `web_app` source by `web_app/scripts/extract-api-usage.mjs`; `deploy/build-release.sh` runs that and ships it in the release.
 - It lives at `/var/www/ferron/xsia_xarx/server/api-usage.json`, next to the `xsia_xarx` binary, readable by `xsia`. Run the task from that directory, because the automatic fallback is relative to the working directory.
 - `generate_permission_from_client.rs` is the Rust source of the task, compiled into the binary. You never run it directly; you run it as `./xsia_xarx task utility:generate-permission-from-client`.
 - A binary built before the fallback was added always needs `--input api-usage.json`.
@@ -1365,11 +1377,11 @@ Copy backups off the server (rsync / object storage) — a backup on the same di
 | Feeder task: "No Feeder credential is stored…" | Run `utility:feeder-add-credential` ([6.D](#d-run-migrations-and-initial-tasks)); the current institution comes from it. |
 | Feeder task: "…more than one institution…" | `feeder_akun.kredential` holds credentials for several institutions. Soft-delete the ones that don't belong to this installation (set `deleted_at`). |
 | Webhook returns `401` | Secret differs between the sender and xsia (the database, or `server/.env` when nothing is stored), the body was changed after signing (sign the exact bytes sent), or the OpenWA webhook was registered without a secret. |
-| `vp: command not found` during the client build | Dependencies not installed — run `bun install --frozen-lockfile` in `src/client` (Vite+ is a local dev dependency). |
+| `vite: command not found` during the `web_app` build | Dependencies not installed — run `bun install --frozen-lockfile` in `src/web_app` (Vite is a local dev dependency). |
+| `xsia-web` fails at boot with `server env validation failed` (`SESSION_SECRET`) | `web_app/.env` is missing, unreadable by `xsia`, or `SESSION_SECRET` is shorter than 32 chars (see [7.B](#b-runtime-web_appenv-created-once-on-the-server)). |
 | Logos / signatures missing in PDFs, `No such file` | `WorkingDirectory` / `APP_DIRECTORY` not `/var/www/ferron/xsia_xarx/server`, or `public/` not copied. |
 | PDF endpoint hangs or errors | `CHROME_BIN` wrong or Chromium missing; test with `$CHROME_BIN --headless --dump-dom https://example.com`. |
-| Frontend calls `127.0.0.1:5800` from the browser | `client/.env` missing at build time — `VITE_API_SERVER_URL` is baked in; fix and rebuild. |
-| WebSocket closes immediately | `ws://` used on an HTTPS page (use `wss://` in `VITE_WEB_SOCKET_SERVER_URL` and rebuild the client). |
+| `web_app` cannot reach the API | Check `API_SERVER_URL` in `web_app/.env` (defaults to `http://127.0.0.1:5800/api/v1`) and verify `xsia-api` is running. |
 | `xsia-api` fails with `status=203/EXEC` | SELinux label on the binary is `httpd_sys_content_t`. Run the `semanage fcontext` + `restorecon` step in [6.B](#b-install-the-runtime-files). |
 | `xsia-web` fails with `status=203/EXEC` | SELinux label on `/var/lib/xsia/.bun/bin/bun` is `var_lib_t`. Run the `semanage fcontext` + `restorecon` lines in [step 3](#3-install-build-toolchains-rust-bun) (again after `bun upgrade`). |
 | `error while loading shared libraries: libtensorflow…` | See the `ldd` step in [6.B](#b-install-the-runtime-files). |

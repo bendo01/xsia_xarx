@@ -2,23 +2,25 @@
 # Build a release tarball for the Rocky Linux 10 server inside a Rocky 10 container.
 # See DEPLOYMENT.md section 14.
 #
-# Usage: deploy/build-release.sh --client-env FILE [REV]
-#   --client-env FILE   production client .env (VITE_* values are baked into the bundle)
+# Usage: deploy/build-release.sh --web-app-env FILE [REV]
+#   --web-app-env FILE  production web_app .env (only VITE_* values are baked into the bundle;
+#                       server vars like SESSION_SECRET / API_SERVER_URL are read at runtime)
+#                       (--client-env is also accepted as an alias)
 #   REV                 branch, tag or commit to build (default: HEAD)
 #
 # Env: BUILD (default ~/xsia-build), ENGINE (e.g. "sudo docker"; default docker/podman), CARGO_BUILD_JOBS
 set -euo pipefail
 
-CLIENT_ENV=""
+WEB_APP_ENV=""
 REV=HEAD
 while [ $# -gt 0 ]; do
   case $1 in
-    --client-env) CLIENT_ENV=${2:?--client-env needs a file}; shift 2 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --web-app-env|--client-env) WEB_APP_ENV=${2:?$1 needs a file}; shift 2 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) REV=$1; shift ;;
   esac
 done
-[ -f "$CLIENT_ENV" ] || { echo "error: --client-env FILE is required and must exist" >&2; exit 1; }
+[ -f "$WEB_APP_ENV" ] || { echo "error: --web-app-env FILE is required and must exist" >&2; exit 1; }
 
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 BUILD=${BUILD:-$HOME/xsia-build}
@@ -35,7 +37,7 @@ mkdir -p "$BUILD/src" "$BUILD/out"
 "${ENGINE[@]}" run --rm -v "$BUILD:/b" rockylinux/rockylinux:10 \
   bash -c 'rm -rf /b/src/* /b/src/.[!.]* /b/out/release /b/out/*.tar.gz /b/out/api-usage.json'
 git -C "$REPO" archive "$REV" | tar -x -C "$BUILD/src"
-cp "$CLIENT_ENV" "$BUILD/src/client/.env"
+cp "$WEB_APP_ENV" "$BUILD/src/web_app/.env"
 
 # B. build image (cached after first run)
 cat > "$BUILD/Containerfile" <<'DOCKERFILE'
@@ -75,19 +77,24 @@ DOCKERFILE
     CARGO_TARGET_DIR=/work/target cargo build --release --locked
     cd migration
     CARGO_TARGET_DIR=/work/target-migration cargo build --release --locked
-    cd /work/src/client
+    cd /work/src/web_app
     bun install --frozen-lockfile
     bun --bun run build
-    [ -f .output/server/index.mjs ] || { echo "error: client build produced no .output/server/index.mjs (is the nitro plugin registered in client/vite.config.ts?)" >&2; exit 1; }
+    [ -f dist/server/node.js ] || { echo "error: web_app build produced no dist/server/node.js (is start.nodeServer enabled in web_app/vite.config.ts?)" >&2; exit 1; }
     bun scripts/extract-api-usage.mjs > /work/out/api-usage.json
 
-    mkdir -p /work/out/release/server/lib /work/out/release/client
+    mkdir -p /work/out/release/server/lib /work/out/release/web_app/dist
     install -m 0755 /work/target/release/xsia_xarx            /work/out/release/server/
     install -m 0755 /work/target-migration/release/migration  /work/out/release/server/
     find /work/target/release -name "libtensorflow*.so*" -exec cp -a {} /work/out/release/server/lib/ \;
-    cp -a /work/src/server/public  /work/out/release/server/
-    cp -a /work/src/client/.output /work/out/release/client/
-    mv /work/out/api-usage.json    /work/out/release/
+    cp -a /work/src/server/public          /work/out/release/server/
+    cp -a /work/src/web_app/dist/client    /work/out/release/web_app/dist/
+    # Bundle dist/server/node.js with its npm deps inlined so the server needs no node_modules
+    bun build /work/src/web_app/dist/server/node.js \
+      --target=node --outdir /work/out/release/web_app/dist/server \
+      --splitting --define '\''process.env.NODE_ENV="production"'\''
+    printf "%s\n" "{\"type\":\"module\"}" > /work/out/release/web_app/dist/package.json
+    mv /work/out/api-usage.json            /work/out/release/
   '
 
 # D. package + verify against Rocky's glibc
