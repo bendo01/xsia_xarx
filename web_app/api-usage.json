@@ -1126,7 +1126,7 @@
           "method": "GET",
           "path": "academic/candidate/master/candidates",
           "sources": [
-            "server/institution.ts:329"
+            "server/institution.ts:363"
           ]
         },
         {
@@ -1204,6 +1204,7 @@
           "method": "GET",
           "path": "academic/course/master/curriculums/{}",
           "sources": [
+            "server/institution.ts:173",
             "server/crud.ts:46",
             "server/crud.ts:106",
             "server/crud.ts:181"
@@ -1238,6 +1239,13 @@
           "path": "academic/course/reference/groups",
           "sources": [
             "server/crud.ts:266"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "academic/course/reference/semesters",
+          "sources": [
+            "server/institution.ts:175"
           ]
         },
         {
@@ -1343,7 +1351,7 @@
           "path": "academic/student/master/students",
           "sources": [
             "server/institution.ts:64",
-            "server/institution.ts:267",
+            "server/institution.ts:301",
             "server/unit.ts:68",
             "server/student.ts:82"
           ]
@@ -1352,7 +1360,7 @@
           "method": "GET",
           "path": "academic/student/reference/statuses",
           "sources": [
-            "server/institution.ts:178",
+            "server/institution.ts:212",
             "server/unit.ts:83"
           ]
         },
@@ -1949,7 +1957,7 @@
           "method": "GET",
           "path": "institution/master/employees",
           "sources": [
-            "server/institution.ts:323",
+            "server/institution.ts:357",
             "server/crud.ts:275"
           ]
         },
@@ -1986,7 +1994,7 @@
           "sources": [
             "server/institution.ts:51",
             "server/institution.ts:95",
-            "server/institution.ts:199"
+            "server/institution.ts:233"
           ]
         },
         {

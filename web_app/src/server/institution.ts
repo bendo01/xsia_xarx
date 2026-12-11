@@ -162,6 +162,40 @@ export async function loadInstitutionStudent(institutionId: string, studentId: s
   return { id: String(st.id), individual_id: String(st.individual_id) };
 }
 
+/**
+ * One curriculum of this institution together with its course list (`curriculum_details`),
+ * enriched with semester names and sorted by semester order then course code.
+ */
+export async function loadInstitutionCurriculumDetail(institutionId: string, curriculumId: string) {
+  const notFound = () => markSafeError(new Error('Not found'));
+  if (!isUuid(curriculumId)) throw notFound();
+  const [raw, units, semesters] = await Promise.all([
+    apiFetch<Raw>(`academic/course/master/curriculums/${encodeURIComponent(curriculumId)}`).catch(() => null),
+    loadInstitutionUnitOptions(institutionId),
+    apiPaginated<Raw>('academic/course/reference/semesters', { page: 1, per_page: 100 }).then((r) => r.data).catch(() => [] as Raw[]),
+  ]);
+  const curriculum = (raw?.data ?? raw) as Raw | null;
+  if (!curriculum?.id || !isUuid(String(curriculum.unit_id ?? '')) || !units.some((u) => u.id === curriculum.unit_id)) {
+    throw notFound();
+  }
+  const semById = new Map<string, { code: number; name: string }>();
+  for (const s of semesters) {
+    if (s?.id) semById.set(String(s.id), { code: Number(s.code ?? Number.MAX_SAFE_INTEGER), name: String(s.name ?? s.code ?? '') });
+  }
+  const rawDetails = Array.isArray(curriculum.curriculum_details) ? (curriculum.curriculum_details as Raw[]) : [];
+  const details = rawDetails
+    .map((d) => {
+      const sem = d.semester_id ? semById.get(String(d.semester_id)) : undefined;
+      return {
+        ...d,
+        semester_name: d.semester?.name ?? d.semester_name ?? sem?.name ?? undefined,
+        _semester_code: Number(d.semester?.code ?? sem?.code ?? Number.MAX_SAFE_INTEGER),
+      };
+    })
+    .sort((a, b) => a._semester_code - b._semester_code || String(a.course?.code ?? a.course_code ?? '').localeCompare(String(b.course?.code ?? b.course_code ?? '')));
+  return { curriculum, details };
+}
+
 /** Headline totals for the institution home (only endpoints the API scopes by institution). */
 export async function loadInstitutionSummary(institutionId: string) {
   const total = (path: string, extra: Raw = {}) =>

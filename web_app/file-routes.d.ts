@@ -786,6 +786,12 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/course/index"), Extract<"route", keyof typeof import("./src/routes/rectorat/institution/[id]/course/index")>>>;
     },
     {
+      path: "/rectorat/institution/:id/curriculum/:curriculumId/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index"), Extract<"default", keyof typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index"), Extract<"route", keyof typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index")>>>;
+    },
+    {
       path: "/rectorat/institution/:id/curriculum/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/curriculum/index"), Extract<"default", keyof typeof import("./src/routes/rectorat/institution/[id]/curriculum/index")>>>;
@@ -1296,6 +1302,14 @@ declare module "virtual:file-routes" {
           page: true;
           $component: FileRouteLazyRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/feeder/referensi/[slug]/index"), Extract<"default", keyof typeof import("./src/routes/rectorat/institution/[id]/feeder/referensi/[slug]/index")>>>;
           $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/feeder/referensi/[slug]/index"), Extract<"route", keyof typeof import("./src/routes/rectorat/institution/[id]/feeder/referensi/[slug]/index")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/institution/:id/curriculum/:curriculumId/";
+          id: "/institution/:id/curriculum/:curriculumId/";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index"), Extract<"default", keyof typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index"), Extract<"route", keyof typeof import("./src/routes/rectorat/institution/[id]/curriculum/[curriculumId]/index")>>>;
           children?: undefined;
         },
         {

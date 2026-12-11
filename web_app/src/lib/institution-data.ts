@@ -6,7 +6,7 @@ import { loadInstitutionActivityDetail } from '../server/enrollment';
 import { loadFeederPage } from '../server/feeder';
 import { listRecords } from '../server/crud';
 import {
-  loadInstitutionAnalytics, loadInstitutionProgram, loadInstitutionCandidates, loadInstitutionEmployees, loadInstitutionStudent, loadInstitutionStudentActivities, loadInstitutionSummary, loadInstitutionStudents, loadInstitutionUnitOptions, loadInstitutionUnits, resolveInstitutionUnit, resolveMyInstitution,
+  loadInstitutionAnalytics, loadInstitutionCurriculumDetail, loadInstitutionProgram, loadInstitutionCandidates, loadInstitutionEmployees, loadInstitutionStudent, loadInstitutionStudentActivities, loadInstitutionSummary, loadInstitutionStudents, loadInstitutionUnitOptions, loadInstitutionUnits, resolveInstitutionUnit, resolveMyInstitution,
 } from '../server/institution';
 import { loadUnitActivityOptions, loadUnitLecturers, loadUnitTeaches } from '../server/unit';
 import { loadStudentProfile } from '../server/student';
@@ -38,6 +38,13 @@ export const getInstitutionStudentActivityDetail = query(async (rawId: string, a
   const units = await loadInstitutionUnitOptions(id);
   return loadInstitutionActivityDetail(units.map((u) => u.id), activityId);
 }, 'institution-student-activity-detail');
+
+/** One curriculum of my institution together with its course list (read-only). */
+export const getInstitutionCurriculumDetail = query(async (rawId: string, curriculumId: string) => {
+  'use server';
+  const id = resolveMyInstitution(await requireAuth(), rawId);
+  return loadInstitutionCurriculumDetail(id, curriculumId);
+}, 'institution-curriculum-detail');
 
 /** The institution's units for the unit picker: one request, reused across pages and filters. */
 export const getInstitutionUnitOptions = query(async (rawId: string) => {
