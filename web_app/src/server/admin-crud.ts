@@ -6,6 +6,7 @@ import { markSafeError } from '@solidjs/web';
 import { apiFetch, apiPaginated } from './api';
 import type { AuthState } from './auth';
 import { requireAdministrator } from './administrator';
+import { isStudyProgramType, loadStudyProgramUnitTypeIds } from './institution';
 import type { WriteResult } from './institution-write';
 import { FK_SOURCES, RELATED } from '../lib/admin-related';
 import { ADMIN_RESOURCES, adminUrl, findAdminResourceByKey, optionApi, parseAdminForm, parseSort, type AdminResource } from '../lib/admin-resources';
@@ -38,6 +39,16 @@ export async function listAdminRecords(auth: AuthState, key: string, page: numbe
 
 const labelOf = (o: Raw) => [o.code, o.name ?? o.title].filter((x) => x !== undefined && x !== null && x !== '').join(' · ') || String(o.id);
 
+/** Keep only study-program units when populating any unit dropdown. */
+async function filterStudyProgramUnits(rows: Raw[]): Promise<Raw[]> {
+  if (!rows.length) return rows;
+  if (rows.some((o) => o.unit_type)) {
+    return rows.filter((o) => isStudyProgramType(o.unit_type));
+  }
+  const typeIds = await loadStudyProgramUnitTypeIds().catch(() => new Set<string>());
+  return typeIds.size ? rows.filter((o) => typeIds.has(String(o.unit_type_id ?? ''))) : [];
+}
+
 /** The display label of every id already chosen in a lookup field of the record being edited. */
 async function lookupLabels(r: AdminResource, record: Raw | null): Promise<Record<string, string>> {
   if (!record) return {};
@@ -60,17 +71,22 @@ export async function searchOptions(auth: AuthState, key: string, source: string
   const api = optionApi(source);
   if (!api || !search.trim()) return [];
   const res = await apiPaginated<Raw>(api, { page: 1, per_page: 30, search: search.trim() });
-  return res.data.map((o) => ({ id: String(o.id), name: labelOf(o) }));
+  const rows = source === 'unit' ? await filterStudyProgramUnits(res.data) : res.data;
+  return rows.map((o) => ({ id: String(o.id), name: labelOf(o) }));
 }
 
 async function loadOptions(r: AdminResource): Promise<Record<string, { id: string; name: string }[]>> {
   const sources = [...new Set(r.fields.flatMap((f) => (f.input === 'select' && f.options ? [f.options] : [])))];
   const lists = await Promise.all(
-    sources.map((s) =>
-      apiPaginated<Raw>(optionApi(s) ?? '', { page: 1, per_page: 200 })
-        .then((res) => res.data.map((o) => ({ id: String(o.id), name: labelOf(o) })))
-        .catch(() => []),
-    ),
+    sources.map(async (s) => {
+      try {
+        const res = await apiPaginated<Raw>(optionApi(s) ?? '', { page: 1, per_page: 200 });
+        const rows = s === 'unit' ? await filterStudyProgramUnits(res.data) : res.data;
+        return rows.map((o) => ({ id: String(o.id), name: labelOf(o) }));
+      } catch {
+        return [];
+      }
+    }),
   );
   return Object.fromEntries(sources.map((s, i) => [s, lists[i]]));
 }

@@ -207,21 +207,54 @@ export interface TeachFilter {
   lock: string;
 }
 
-/** Whose class is this: the unit of its course, class code or activity (any one is enough). */
-export const teachUnit = (t: Raw): string | undefined => t.course?.unit_id || t.class_code?.unit_id || t.activity?.unit_id || t.unit_id;
+/** Whose class is this: the unit of its class code, activity or course (matches API DataScope). */
+export const teachUnit = (t: Raw): string | undefined => t.class_code?.unit_id || t.activity?.unit_id || t.course?.unit_id || t.unit_id;
 
 /** One page of the unit's teaching classes; course / class names are looked up when the list omits them. */
 export async function loadUnitTeaches(unitId: string, f: TeachFilter, pageSize = 20) {
+  const hasActivity = isUuid(f.activityId);
   const res = await apiPaginated<Raw>('academic/campaign/transaction/teaches', {
     page: f.page,
     per_page: pageSize,
     search: f.search,
     unit_id: unitId,
-    activity_id: isUuid(f.activityId) ? f.activityId : undefined,
+    activity_id: hasActivity ? f.activityId : undefined,
   });
   let rows = res.data.filter((t) => !teachUnit(t) || teachUnit(t) === unitId);
-  if (f.lock === 'locked') rows = rows.filter((t) => t.is_lock);
-  if (f.lock === 'unlocked') rows = rows.filter((t) => !t.is_lock);
+  let pagination = res.pagination;
+
+  // Fallback when an older API process ignores `unit_id` on `teaches` (e.g. institution-wide scope):
+  // fetch the unit's classes through its activities (which the API always filters by).
+  if (!hasActivity && rows.length < res.data.length) {
+    const acts = await loadUnitActivityOptions(unitId);
+    const all: Raw[] = [];
+    for (let i = 0; i < acts.length; i += 5) {
+      const batch = await Promise.all(
+        acts.slice(i, i + 5).map((a) =>
+          apiPaginated<Raw>('academic/campaign/transaction/teaches', {
+            page: 1,
+            per_page: 200,
+            search: f.search,
+            activity_id: a.id,
+          }).then((r) => r.data).catch(() => [] as Raw[]),
+        ),
+      );
+      for (const list of batch) all.push(...list);
+    }
+    let filtered = all.filter((t) => !teachUnit(t) || teachUnit(t) === unitId);
+    if (f.lock === 'locked') filtered = filtered.filter((t) => t.is_lock);
+    if (f.lock === 'unlocked') filtered = filtered.filter((t) => !t.is_lock);
+    filtered.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+    const total = filtered.length;
+    const totalPage = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(Math.max(1, f.page), totalPage);
+    const start = (safePage - 1) * pageSize;
+    rows = filtered.slice(start, start + pageSize);
+    pagination = { page: safePage, per_page: pageSize, total_page: totalPage, total_data: total };
+  } else {
+    if (f.lock === 'locked') rows = rows.filter((t) => t.is_lock);
+    if (f.lock === 'unlocked') rows = rows.filter((t) => !t.is_lock);
+  }
 
   if (rows.some((t) => !t.course || !t.class_code)) {
     const [courses, codes] = await Promise.all([
@@ -232,7 +265,7 @@ export async function loadUnitTeaches(unitId: string, f: TeachFilter, pageSize =
     const km = new Map(asList<Raw>(codes).map((c) => [c.id, c]));
     rows = rows.map((t) => ({ ...t, course: t.course ?? cm.get(t.course_id), class_code: t.class_code ?? km.get(t.class_code_id) }));
   }
-  return { ...res, data: rows };
+  return { data: rows, pagination };
 }
 
 // A unit's activities (semesters) change a few times a year: remember them per unit for a while

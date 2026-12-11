@@ -12,6 +12,23 @@ import { lineFromOption, slicesFromOption } from '../lib/unit-dashboard';
 type Raw = Record<string, any>;
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
+const STUDY_PROGRAM_TYPE_CODE = 5;
+
+/** Unit types that are study programs (excludes faculties like "FAKULTAS-UNIT PENGELOLA PROGRAM STUDI"). */
+export const isStudyProgram = (typeName: unknown) => {
+  const s = String(typeName ?? '').trim();
+  if (!s || /\bfakultas\b|\bpengelola\b/i.test(s)) return false;
+  return /^(program studi|prodi|study program)\b/i.test(s);
+};
+
+/** True when a unit's `unit_type` represents a study program (code 5 or matching name). */
+export function isStudyProgramType(unitType: { code?: unknown; name?: unknown } | null | undefined): boolean {
+  if (!unitType) return false;
+  if (unitType.code !== undefined && unitType.code !== null && unitType.code !== '') {
+    return Number(unitType.code) === STUDY_PROGRAM_TYPE_CODE;
+  }
+  return isStudyProgram(unitType.name);
+}
 
 /**
  * The institution this rectorat user works in. A placeholder in the URL means "mine" (role, then
@@ -54,18 +71,35 @@ export async function loadInstitutionStudents(institutionId: string, f: Pick<Stu
   }, { searchParam: 'search' });
 }
 
-/** The institution's units as select options (up to 200, A-Z). */
+/** The institution's study-program units as select options (up to 200, A-Z). */
 // Every list of the rectorat area validates the chosen unit against this list, and its picker shows it:
 // remember it for a few minutes instead of asking on every page. Only a successful answer is kept.
 const UNITS_TTL_MS = 5 * 60_000;
 const unitOptionCache = new Map<string, { at: number; data: { id: string; name: string }[] }>();
+let studyProgramTypeCache: { at: number; ids: Set<string> } | null = null;
+
+/** IDs of `unit_types` that represent study programs (cached for a few minutes). */
+export async function loadStudyProgramUnitTypeIds(): Promise<Set<string>> {
+  if (studyProgramTypeCache && Date.now() - studyProgramTypeCache.at < UNITS_TTL_MS) {
+    return studyProgramTypeCache.ids;
+  }
+  const res = await apiPaginated<Raw>('institution/reference/unit-types', { page: 1, per_page: 200 });
+  const ids = new Set(res.data.filter((t) => isStudyProgramType(t)).map((t) => String(t.id)));
+  studyProgramTypeCache = { at: Date.now(), ids };
+  return ids;
+}
 
 export async function loadInstitutionUnitOptions(institutionId: string) {
   const hit = unitOptionCache.get(institutionId);
   if (hit && Date.now() - hit.at < UNITS_TTL_MS) return hit.data;
-  const res = await apiPaginated<Raw>('institution/master/units', { page: 1, per_page: 200, institution_id: institutionId });
+  const res = await apiPaginated<Raw>('institution/master/units', {
+    page: 1,
+    per_page: 200,
+    institution_id: institutionId,
+    with_relations: 'true',
+  });
   const data = res.data
-    .filter((u) => !u.institution_id || u.institution_id === institutionId)
+    .filter((u) => (!u.institution_id || u.institution_id === institutionId) && isStudyProgramType(u.unit_type))
     .map((u) => ({ id: String(u.id), name: String(u.name ?? u.code ?? u.id) }))
     .sort((a, b) => a.name.localeCompare(b.name));
   unitOptionCache.set(institutionId, { at: Date.now(), data });
@@ -75,6 +109,7 @@ export async function loadInstitutionUnitOptions(institutionId: string) {
 /** Forget the cached unit options (tests). */
 export function resetUnitOptionsCache() {
   unitOptionCache.clear();
+  studyProgramTypeCache = null;
 }
 
 /**
@@ -150,9 +185,6 @@ export async function loadInstitutionSummary(institutionId: string) {
   return { units, students, activities, candidates, studentsByUnit: top(byUnit), studentsByStatus: top(byStatus) };
 }
 
-/** Unit types that are study programs (the old dashboard counted only these, not offices or institutes). */
-export const isStudyProgram = (typeName: unknown) => /program studi|prodi|jurusan|department|study program/i.test(String(typeName ?? ''));
-
 export interface Program {
   id: string;
   name: string;
@@ -166,7 +198,7 @@ export interface Program {
 export async function loadInstitutionPrograms(institutionId: string): Promise<Program[]> {
   const res = await apiPaginated<Raw>('institution/master/units', { page: 1, per_page: 200, institution_id: institutionId, with_relations: 'true' });
   return res.data
-    .filter((u) => (!u.institution_id || u.institution_id === institutionId) && isStudyProgram(u.unit_type?.name))
+    .filter((u) => (!u.institution_id || u.institution_id === institutionId) && isStudyProgramType(u.unit_type))
     .map((u) => ({
       id: String(u.id),
       name: String(u.name ?? u.code ?? u.id),

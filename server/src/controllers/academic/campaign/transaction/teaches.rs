@@ -54,6 +54,42 @@ pub async fn index(
     if let Some(class_code_id) = query.class_code_id {
         select = select.filter(entity_mod::Column::ClassCodeId.eq(class_code_id));
     }
+    if let Some(unit_id) = query.unit_id {
+        let class_code_ids: Vec<Uuid> = crate::models::academic::campaign::transaction::class_codes::Entity::find()
+            .filter(crate::models::academic::campaign::transaction::class_codes::Column::UnitId.eq(unit_id))
+            .filter(crate::models::academic::campaign::transaction::class_codes::Column::DeletedAt.is_null())
+            .select_only()
+            .column(crate::models::academic::campaign::transaction::class_codes::Column::Id)
+            .into_tuple::<Uuid>()
+            .all(db)
+            .await
+            .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
+        select = select.filter(entity_mod::Column::ClassCodeId.is_in(class_code_ids));
+    } else if let Some(institution_id) = query.institution_id {
+        let unit_ids: Vec<Uuid> = crate::models::institution::master::units::Entity::find()
+            .filter(crate::models::institution::master::units::Column::InstitutionId.eq(institution_id))
+            .filter(crate::models::institution::master::units::Column::DeletedAt.is_null())
+            .select_only()
+            .column(crate::models::institution::master::units::Column::Id)
+            .into_tuple::<Uuid>()
+            .all(db)
+            .await
+            .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
+        let class_code_ids: Vec<Uuid> = if unit_ids.is_empty() {
+            Vec::new()
+        } else {
+            crate::models::academic::campaign::transaction::class_codes::Entity::find()
+                .filter(crate::models::academic::campaign::transaction::class_codes::Column::UnitId.is_in(unit_ids))
+                .filter(crate::models::academic::campaign::transaction::class_codes::Column::DeletedAt.is_null())
+                .select_only()
+                .column(crate::models::academic::campaign::transaction::class_codes::Column::Id)
+                .into_tuple::<Uuid>()
+                .all(db)
+                .await
+                .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+        };
+        select = select.filter(entity_mod::Column::ClassCodeId.is_in(class_code_ids));
+    }
     if let Some(lecturer_id) = query.lecturer_id {
         let teach_ids: Vec<Uuid> = crate::models::academic::campaign::transaction::teach_lecturers::Entity::find()
             .filter(crate::models::academic::campaign::transaction::teach_lecturers::Column::LecturerId.eq(lecturer_id))
