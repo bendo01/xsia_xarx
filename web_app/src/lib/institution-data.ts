@@ -2,11 +2,27 @@
 import { query } from '@solidjs/router';
 
 import { requireAuth } from '../server/auth';
-import { loadInstitutionActivityDetail } from '../server/enrollment';
+import { loadInstitutionActivityDetail as loadInstitutionStudentActivityDetail } from '../server/enrollment';
 import { loadFeederPage } from '../server/feeder';
 import { listRecords } from '../server/crud';
 import {
-  loadInstitutionAnalytics, loadInstitutionCurriculumDetail, loadInstitutionProgram, loadInstitutionCandidates, loadInstitutionEmployees, loadInstitutionStudent, loadInstitutionStudentActivities, loadInstitutionSummary, loadInstitutionStudents, loadInstitutionUnitOptions, loadInstitutionUnits, resolveInstitutionUnit, resolveMyInstitution,
+  loadInstitutionActivityDetail,
+  loadInstitutionAnalytics,
+  loadInstitutionClassCodeDetail,
+  loadInstitutionCourseDetail,
+  loadInstitutionCurriculumDetail,
+  loadInstitutionProgram,
+  loadInstitutionCandidates,
+  loadInstitutionEmployees,
+  loadInstitutionStudent,
+  loadInstitutionStudentActivities,
+  loadInstitutionSummary,
+  loadInstitutionStudents,
+  loadInstitutionTeachDetail,
+  loadInstitutionUnitOptions,
+  loadInstitutionUnits,
+  resolveInstitutionUnit,
+  resolveMyInstitution,
 } from '../server/institution';
 import { loadUnitActivityOptions, loadUnitLecturers, loadUnitTeaches } from '../server/unit';
 import { loadStudentProfile } from '../server/student';
@@ -36,7 +52,7 @@ export const getInstitutionStudentActivityDetail = query(async (rawId: string, a
   'use server';
   const id = resolveMyInstitution(await requireAuth(), rawId);
   const units = await loadInstitutionUnitOptions(id);
-  return loadInstitutionActivityDetail(units.map((u) => u.id), activityId);
+  return loadInstitutionStudentActivityDetail(units.map((u) => u.id), activityId);
 }, 'institution-student-activity-detail');
 
 /** One curriculum of my institution together with its course list (read-only). */
@@ -45,6 +61,34 @@ export const getInstitutionCurriculumDetail = query(async (rawId: string, curric
   const id = resolveMyInstitution(await requireAuth(), rawId);
   return loadInstitutionCurriculumDetail(id, curriculumId);
 }, 'institution-curriculum-detail');
+
+/** One unit campaign activity of my institution with its teaching decrees and classes (read-only). */
+export const getInstitutionActivityDetail = query(async (rawId: string, activityId: string) => {
+  'use server';
+  const id = resolveMyInstitution(await requireAuth(), rawId);
+  return loadInstitutionActivityDetail(id, activityId);
+}, 'institution-activity-detail');
+
+/** One teaching class of my institution with its schedules, lecturers, students and evaluations (read-only). */
+export const getInstitutionTeachDetail = query(async (rawId: string, teachId: string) => {
+  'use server';
+  const id = resolveMyInstitution(await requireAuth(), rawId);
+  return loadInstitutionTeachDetail(id, teachId);
+}, 'institution-teach-detail');
+
+/** One class code (kelas) of my institution with its activity and scheduled teaching classes (read-only). */
+export const getInstitutionClassCodeDetail = query(async (rawId: string, classCodeId: string) => {
+  'use server';
+  const id = resolveMyInstitution(await requireAuth(), rawId);
+  return loadInstitutionClassCodeDetail(id, classCodeId);
+}, 'institution-class-code-detail');
+
+/** One course (mata kuliah) of my institution with its learning plans, evaluation plans, and teaching classes (read-only). */
+export const getInstitutionCourseDetail = query(async (rawId: string, courseId: string) => {
+  'use server';
+  const id = resolveMyInstitution(await requireAuth(), rawId);
+  return loadInstitutionCourseDetail(id, courseId);
+}, 'institution-course-detail');
 
 /** The institution's units for the unit picker: one request, reused across pages and filters. */
 export const getInstitutionUnitOptions = query(async (rawId: string) => {

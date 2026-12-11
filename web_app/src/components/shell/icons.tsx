@@ -1,21 +1,24 @@
 import { BookOpen, ClipboardList, GraduationCap, House, Library, Lock, LockOpen, Presentation, Printer, Tags, User, Users } from '@lucide/solid';
+import { Match, Switch } from 'solid-js';
 
 import type { IconName } from '../../lib/menu';
 
 export function Icon(props: { name: IconName; class?: string }) {
   const cls = () => props.class ?? 'size-4 shrink-0';
-  switch (props.name) {
-    case 'user': return <User class={cls()} />;
-    case 'users': return <Users class={cls()} />;
-    case 'book': return <BookOpen class={cls()} />;
-    case 'graduation': return <GraduationCap class={cls()} />;
-    case 'lock': return <Lock class={cls()} />;
-    case 'unlock': return <LockOpen class={cls()} />;
-    case 'printer': return <Printer class={cls()} />;
-    case 'home': return <House class={cls()} />;
-    case 'chalkboard': return <Presentation class={cls()} />;
-    case 'library': return <Library class={cls()} />;
-    case 'clipboard': return <ClipboardList class={cls()} />;
-    case 'tags': return <Tags class={cls()} />;
-  }
+  return (
+    <Switch>
+      <Match when={props.name === 'user'}><User class={cls()} /></Match>
+      <Match when={props.name === 'users'}><Users class={cls()} /></Match>
+      <Match when={props.name === 'book'}><BookOpen class={cls()} /></Match>
+      <Match when={props.name === 'graduation'}><GraduationCap class={cls()} /></Match>
+      <Match when={props.name === 'lock'}><Lock class={cls()} /></Match>
+      <Match when={props.name === 'unlock'}><LockOpen class={cls()} /></Match>
+      <Match when={props.name === 'printer'}><Printer class={cls()} /></Match>
+      <Match when={props.name === 'home'}><House class={cls()} /></Match>
+      <Match when={props.name === 'chalkboard'}><Presentation class={cls()} /></Match>
+      <Match when={props.name === 'library'}><Library class={cls()} /></Match>
+      <Match when={props.name === 'clipboard'}><ClipboardList class={cls()} /></Match>
+      <Match when={props.name === 'tags'}><Tags class={cls()} /></Match>
+    </Switch>
+  );
 }

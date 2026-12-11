@@ -4,8 +4,9 @@ import { markSafeError } from '@solidjs/web';
 
 import { apiFetch, apiPaginated } from './api';
 import type { AuthState } from './auth';
+import { loadScheduleNames } from './crud';
 import { isUuid } from '../lib/validation';
-import { SORTS, loadUnitDashboard, type StudentFilter } from './unit';
+import { SORTS, loadUnitDashboard, teachUnit, type StudentFilter } from './unit';
 import { withData, meanLine, sumLines, sumSlices, totalsPerCategory, trimTrailingEmpty } from '../lib/analytics';
 import { lineFromOption, slicesFromOption } from '../lib/unit-dashboard';
 
@@ -194,6 +195,153 @@ export async function loadInstitutionCurriculumDetail(institutionId: string, cur
     })
     .sort((a, b) => a._semester_code - b._semester_code || String(a.course?.code ?? a.course_code ?? '').localeCompare(String(b.course?.code ?? b.course_code ?? '')));
   return { curriculum, details };
+}
+
+/**
+ * One unit campaign activity (semester period) of this institution together with its teaching
+ * decrees and teaching classes (read-only).
+ */
+export async function loadInstitutionActivityDetail(institutionId: string, activityId: string) {
+  const notFound = () => markSafeError(new Error('Not found'));
+  if (!isUuid(activityId)) throw notFound();
+  const [raw, units, decrees, teaches] = await Promise.all([
+    apiFetch<Raw>(`academic/campaign/transaction/activities/${encodeURIComponent(activityId)}`).catch(() => null),
+    loadInstitutionUnitOptions(institutionId),
+    apiPaginated<Raw>('academic/campaign/transaction/teach-decrees', { page: 1, per_page: 100, activity_id: activityId }).then((r) => r.data).catch(() => [] as Raw[]),
+    apiPaginated<Raw>('academic/campaign/transaction/teaches', { page: 1, per_page: 200, activity_id: activityId }).then((r) => r.data).catch(() => [] as Raw[]),
+  ]);
+  const activity = (raw?.data ?? raw) as Raw | null;
+  const unit = activity?.unit_id ? units.find((u) => u.id === activity.unit_id) : undefined;
+  if (!activity?.id || !unit) throw notFound();
+  return {
+    activity,
+    unitName: String(activity.unit?.name ?? activity.unit_name ?? unit.name),
+    decrees: decrees.filter((d) => !d.activity_id || d.activity_id === activityId),
+    teaches: teaches
+      .filter((t) => !t.activity_id || t.activity_id === activityId)
+      .sort((a, b) => String(a.course?.code ?? a.name ?? '').localeCompare(String(b.course?.code ?? b.name ?? ''))),
+  };
+}
+
+/**
+ * One teaching class of this institution together with its schedules (with weekday and room names),
+ * lecturers, enrolled students, and evaluation components (read-only).
+ */
+export async function loadInstitutionTeachDetail(institutionId: string, teachId: string) {
+  const notFound = () => markSafeError(new Error('Not found'));
+  if (!isUuid(teachId)) throw notFound();
+  const [raw, units, rawSchedules] = await Promise.all([
+    apiFetch<Raw>(`academic/campaign/transaction/teaches/${encodeURIComponent(teachId)}`).catch(() => null),
+    loadInstitutionUnitOptions(institutionId),
+    apiPaginated<Raw>('academic/campaign/transaction/schedules', { page: 1, per_page: 100, teach_id: teachId }).then((r) => r.data).catch(() => [] as Raw[]),
+  ]);
+  const teach = (raw?.data ?? raw) as Raw | null;
+  const unitId = teach ? teachUnit(teach) : undefined;
+  const unit = unitId ? units.find((u) => u.id === unitId) : undefined;
+  if (!teach?.id || !unit) throw notFound();
+  const schedules = rawSchedules.filter((s) => !s.teach_id || s.teach_id === teachId);
+  const scheduleNames = schedules.length > 0 ? await loadScheduleNames(unit.id) : { weekday: {}, room: {} };
+  return {
+    teach,
+    unitId: unit.id,
+    unitName: unit.name,
+    schedules,
+    scheduleNames,
+  };
+}
+
+/**
+ * One class code (kelas) of this institution together with its semester activity and the teaching
+ * classes (`teaches`) scheduled in it (read-only).
+ */
+export async function loadInstitutionClassCodeDetail(institutionId: string, classCodeId: string) {
+  const notFound = () => markSafeError(new Error('Not found'));
+  if (!isUuid(classCodeId)) throw notFound();
+  const [raw, units, teaches] = await Promise.all([
+    apiFetch<Raw>(`academic/campaign/transaction/class-codes/${encodeURIComponent(classCodeId)}`).catch(() => null),
+    loadInstitutionUnitOptions(institutionId),
+    apiPaginated<Raw>('academic/campaign/transaction/teaches', { page: 1, per_page: 200, class_code_id: classCodeId }).then((r) => r.data).catch(() => [] as Raw[]),
+  ]);
+  const classCode = (raw?.data ?? raw) as Raw | null;
+  const unit = classCode?.unit_id ? units.find((u) => u.id === classCode.unit_id) : undefined;
+  if (!classCode?.id || !unit) throw notFound();
+  let activity: Raw | null = classCode.activity ?? null;
+  if (!activity?.name && classCode.activity_id && isUuid(String(classCode.activity_id))) {
+    const rawAct = await apiFetch<Raw>(`academic/campaign/transaction/activities/${encodeURIComponent(String(classCode.activity_id))}`).catch(() => null);
+    activity = (rawAct?.data ?? rawAct) as Raw | null;
+  }
+  return {
+    classCode: activity ? { ...classCode, activity } : classCode,
+    unitId: unit.id,
+    unitName: unit.name,
+    teaches: teaches
+      .filter((t) => !t.class_code_id || t.class_code_id === classCodeId)
+      .sort((a, b) => String(a.course?.code ?? a.name ?? '').localeCompare(String(b.course?.code ?? b.name ?? ''))),
+  };
+}
+
+/**
+ * One course (mata kuliah) of this institution together with its reference names (variety, group,
+ * competence), learning plans (RPS), evaluation plans, and teaching classes (read-only).
+ */
+export async function loadInstitutionCourseDetail(institutionId: string, courseId: string) {
+  const notFound = () => markSafeError(new Error('Not found'));
+  if (!isUuid(courseId)) throw notFound();
+  const list = (path: string, extra: Raw = {}) =>
+    apiPaginated<Raw>(path, { page: 1, per_page: 100, ...extra }).then((r) => r.data).catch(() => [] as Raw[]);
+  const [raw, units, learnPlannings, evaluationPlannings, teaches, varieties, groups, competences, evalTypes] = await Promise.all([
+    apiFetch<Raw>(`academic/course/master/courses/${encodeURIComponent(courseId)}`).catch(() => null),
+    loadInstitutionUnitOptions(institutionId),
+    list('academic/course/master/course-learn-plannings', { course_id: courseId }),
+    list('academic/course/master/course-evaluation-plannings', { course_id: courseId }),
+    apiPaginated<Raw>('academic/campaign/transaction/teaches', { page: 1, per_page: 200, course_id: courseId }).then((r) => r.data).catch(() => [] as Raw[]),
+    list('academic/course/reference/varieties'),
+    list('academic/course/reference/groups'),
+    list('academic/course/reference/competences'),
+    list('academic/course/reference/evaluation-types'),
+  ]);
+  const course = (raw?.data ?? raw) as Raw | null;
+  const unit = course?.unit_id ? units.find((u) => u.id === course.unit_id) : undefined;
+  if (!course?.id || !unit) throw notFound();
+
+  const nameMap = (rows: Raw[]) => new Map(rows.filter((r) => r?.id).map((r) => [String(r.id), String(r.name ?? r.code ?? '')]));
+  const varietyById = nameMap(varieties);
+  const groupById = nameMap(groups);
+  const competenceById = nameMap(competences);
+  const evalTypeById = nameMap(evalTypes);
+
+  const enrichedCourse: Raw = {
+    ...course,
+    variety_name: course.variety?.name ?? course.variety_name ?? (course.variety_id ? varietyById.get(String(course.variety_id)) : undefined),
+    group_name: course.group?.name ?? course.group_name ?? (course.group_id ? groupById.get(String(course.group_id)) : undefined),
+    competence_name: course.competence?.name ?? course.competence_name ?? (course.competence_id ? competenceById.get(String(course.competence_id)) : undefined),
+  };
+
+  const byCodeThenName = (a: Raw, b: Raw) =>
+    (Number(a.code ?? Number.MAX_SAFE_INTEGER) - Number(b.code ?? Number.MAX_SAFE_INTEGER)) ||
+    String(a.name ?? '').localeCompare(String(b.name ?? ''));
+
+  return {
+    course: enrichedCourse,
+    unitId: unit.id,
+    unitName: unit.name,
+    learnPlannings: learnPlannings
+      .filter((r) => !r.course_id || r.course_id === courseId)
+      .sort(byCodeThenName),
+    evaluationPlannings: evaluationPlannings
+      .filter((r) => !r.course_id || r.course_id === courseId)
+      .map((r): Raw => ({
+        ...r,
+        evaluation_type_name: r.evaluation_type?.name ?? r.evaluation_type_name ?? (r.evaluation_type_id ? evalTypeById.get(String(r.evaluation_type_id)) : undefined),
+      }))
+      .sort(byCodeThenName),
+    teaches: teaches
+      .filter((t) => !t.course_id || t.course_id === courseId)
+      .sort((a, b) =>
+        String(b.activity?.name ?? '').localeCompare(String(a.activity?.name ?? '')) ||
+        String(a.class_code?.name ?? a.name ?? '').localeCompare(String(b.class_code?.name ?? b.name ?? '')),
+      ),
+  };
 }
 
 /** Headline totals for the institution home (only endpoints the API scopes by institution). */

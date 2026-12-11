@@ -22,8 +22,9 @@ export default function InstitutionCurriculumDetail() {
   const data = createMemo(() => getInstitutionCurriculumDetail(params.id as string, params.curriculumId as string));
   const title = () => String(data().curriculum?.name ?? t('menu.rectorat.curriculumList'));
   const unitName = () => String(data().curriculum?.unit?.name ?? '');
+  const instBase = () => `/rectorat/institution/${encodeURIComponent(params.id as string)}`;
   const backHref = () => {
-    const base = `/rectorat/institution/${encodeURIComponent(params.id as string)}/curriculum`;
+    const base = `${instBase()}/curriculum`;
     const unitId = data().curriculum?.unit_id;
     return unitId ? `${base}?unit=${encodeURIComponent(String(unitId))}` : base;
   };
@@ -87,8 +88,17 @@ export default function InstitutionCurriculumDetail() {
                     <TableRow>
                       <For each={CHILD_COLUMNS.curriculumDetail}>
                         {(c, i) => (
-                          <TableCell class={i() === 0 ? 'font-mono font-medium' : ''} label={t(c.label)}>
-                            {c.cell(r)}
+                          <TableCell class={i() === 0 ? 'font-mono font-medium' : undefined} label={t(c.label)}>
+                            <Show when={i() === 1 && (r.course?.id ?? r.course_id)} fallback={c.cell(r)}>
+                              {(cid) => (
+                                <a
+                                  href={`${instBase()}/course/${encodeURIComponent(String(cid()))}`}
+                                  class="font-medium text-primary hover:underline"
+                                >
+                                  {c.cell(r)}
+                                </a>
+                              )}
+                            </Show>
                           </TableCell>
                         )}
                       </For>

@@ -37,6 +37,7 @@ export default function InstitutionTeaches() {
   const units = createMemo(() => getInstitutionUnitOptions(params.id as string));
   const activities = createMemo(() => getInstitutionActivityOptions(params.id as string, one(q().unit)));
   const refreshing = () => isPending(() => data());
+  const instBase = () => `/rectorat/institution/${encodeURIComponent(params.id as string)}`;
 
   return (
     <Errored fallback={(err) => <div role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</div>}>
@@ -62,6 +63,7 @@ export default function InstitutionTeaches() {
                 <TableHead>{t('cd.teachClassCode')}</TableHead>
                 <TableHead>{t('cd.teachMembers')}</TableHead>
                 <TableHead>{t('st.lockStatus')}</TableHead>
+                <TableHead class="text-end">{t('cd.aksi')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -70,11 +72,24 @@ export default function InstitutionTeaches() {
                   <TableRow>
                     <TableCell class="font-medium" label={t('cd.teachCourse')}>
                       <span class="block font-mono text-xs text-muted-foreground-1">{r.course?.code ?? ''}</span>
-                      {r.course?.name ?? r.name ?? '-'}
+                      <a
+                        href={`${instBase()}/teach/${encodeURIComponent(String(r.id))}`}
+                        class="text-primary hover:underline"
+                      >
+                        {r.course?.name ?? r.name ?? '-'}
+                      </a>
                     </TableCell>
                     <TableCell label={t('cd.teachClassCode')}>{r.class_code?.name ?? '-'}</TableCell>
                     <TableCell label={t('cd.teachMembers')}>{r.enrolled_count ?? 0}{r.max_member ? ` / ${r.max_member}` : ''}</TableCell>
                     <TableCell label={t('st.lockStatus')}><LockStatus locked={!!r.is_lock} /></TableCell>
+                    <TableCell class="text-end" label={t('cd.aksi')}>
+                      <a
+                        href={`${instBase()}/teach/${encodeURIComponent(String(r.id))}`}
+                        class="text-sm font-medium text-primary hover:underline"
+                      >
+                        {t('cd.detail')}
+                      </a>
+                    </TableCell>
                   </TableRow>
                 )}
               </For>

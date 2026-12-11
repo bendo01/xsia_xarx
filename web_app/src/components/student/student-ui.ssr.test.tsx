@@ -1,4 +1,5 @@
-import { renderToString } from '@solidjs/web';
+import { renderToStream, renderToString } from '@solidjs/web';
+import { Loading, createMemo } from 'solid-js';
 import { describe, expect, it } from 'vitest';
 
 import LockStatus from './LockStatus';
@@ -8,6 +9,15 @@ import StatusBadge from './StatusBadge';
 // The padlock paths differ: a closed lock's shackle ends at "v4", the open one's at "9.9-1".
 const CLOSED = 'M7 11V7a5 5 0 0 1 10 0v4';
 const OPEN = 'M7 11V7a5 5 0 0 1 9.9-1';
+
+function AsyncLock() {
+  const state = createMemo(() => Promise.resolve({ is_lock: true }));
+  return (
+    <Loading fallback={<span>loading</span>}>
+      <LockStatus locked={!!state().is_lock} />
+    </Loading>
+  );
+}
 
 describe('LockStatus', () => {
   it('shows a closed padlock and the word for a locked item', () => {
@@ -22,6 +32,11 @@ describe('LockStatus', () => {
     expect(html).toContain(OPEN);
     expect(html).not.toContain(CLOSED);
     expect(html).toContain('Tidak Terkunci');
+  });
+  it('suspends cleanly when locked is read from a pending async memo', async () => {
+    const html = await renderToStream(() => <AsyncLock />);
+    expect(html).toContain(CLOSED);
+    expect(html).toContain('Terkunci');
   });
 });
 
@@ -51,8 +66,7 @@ describe('StatusBadge', () => {
     expect(renderToString(() => <StatusBadge name="Putus Studi" />)).toContain('red');
   });
   it('shows a dash in grey when there is no status', () => {
-    const html = renderToString(() => <StatusBadge name={null} />);
-    expect(html).toContain('>-<');
-    expect(html).toContain('slate');
+    expect(renderToString(() => <StatusBadge name={null} />)).toContain('>-<');
+    expect(renderToString(() => <StatusBadge name={null} />)).toContain('slate');
   });
 });

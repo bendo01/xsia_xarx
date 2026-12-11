@@ -1,6 +1,8 @@
 import type { RouteDefinition } from '@solidjs/router';
+import { useParams } from '@solidjs/router';
 
 import RecordDirectory, { loadRecords } from '../../../../../components/rectorat/RecordDirectory';
+import { t } from '../../../../../i18n';
 
 export const route = {
   preload: ({ params, location }) => {
@@ -9,5 +11,19 @@ export const route = {
 } satisfies RouteDefinition;
 
 export default function Page() {
-  return <RecordDirectory resource="classCode" titleKey="menu.rectorat.classCodeUnitList" />;
+  const params = useParams();
+  return (
+    <RecordDirectory
+      resource="classCode"
+      titleKey="menu.rectorat.classCodeUnitList"
+      rowActions={(r) => (
+        <a
+          href={`/rectorat/institution/${encodeURIComponent(params.id as string)}/class-code/${encodeURIComponent(String(r.id))}`}
+          class="text-sm font-medium text-primary hover:underline"
+        >
+          {t('cd.detail')}
+        </a>
+      )}
+    />
+  );
 }
