@@ -1,9 +1,10 @@
-import { X } from '@lucide/solid';
+import { LogOut, X } from '@lucide/solid';
 import { useLocation } from '@solidjs/router';
 import { For, Show } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 
 import { t } from '../../i18n';
+import { signOutAction } from '../../lib/auth';
 import { getInstitutionLogo } from '../../lib/institution';
 import { isMenuItemActive, type MenuItem } from '../../lib/menu';
 import { Icon } from './icons';
@@ -45,7 +46,7 @@ export default function NavDrawer(props: { items: MenuItem[]; roleLabel: string 
           </button>
         </header>
 
-        <nav class="h-full overflow-y-auto px-2 pb-4" aria-label={t('nav.workspaceMenu')}>
+        <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-4" aria-label={t('nav.workspaceMenu')}>
           <p class="px-2.5 pb-2 pt-1 text-xs font-medium uppercase text-muted-foreground-1">{props.roleLabel}</p>
           <ul class="space-y-1">
             <For each={props.items}>
@@ -82,6 +83,18 @@ export default function NavDrawer(props: { items: MenuItem[]; roleLabel: string 
             </For>
           </ul>
         </nav>
+
+        <footer class="border-t border-sidebar-line p-2">
+          <form action={signOutAction} method="post" onSubmit={() => closeOpenOverlays()}>
+            <button
+              type="submit"
+              class="flex w-full cursor-pointer items-center gap-x-3.5 rounded-xs px-2.5 py-2 text-start text-sm text-sidebar-nav-foreground hover:bg-sidebar-nav-hover focus:bg-sidebar-nav-focus focus:outline-hidden"
+            >
+              <LogOut class="size-4 shrink-0" />
+              <span class="truncate">{t('nav.signOut')}</span>
+            </button>
+          </form>
+        </footer>
       </div>
     </div>
   );

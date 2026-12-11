@@ -83,6 +83,42 @@ describe('session helper (real request/response cycle)', () => {
     expect(result).toEqual({ userId: 'user_1' });
   });
 
+  it('multi-role sessions compress well under the 4096-byte browser cookie limit', async () => {
+    const session = await loadSession('secret-one');
+    const roles = Array.from({ length: 10 }, (_, i) => ({
+      id: `67ae5f7e-d2ff-407c-81e8-94588f7c540${i}`,
+      name: `Role Name Number ${i}`,
+      user_id: 'aa27599a-b279-42f7-bc87-0425c909c6c4',
+      position_type_id: `c524a5fe-f2d7-4763-9201-1494a21ae3c${i}`,
+      roleable_id: `a4c957e8-2f99-4111-85e3-cdd4d1fb5da${i}`,
+      roleable_type: 'App\\Models\\Institution\\Master\\Staff',
+      unit_id: '11111111-1111-1111-1111-111111111111',
+      institution_id: 'ed7e8c02-451b-4548-aa81-26b8d0b7fdec',
+    }));
+    const payload = {
+      token: `${'a'.repeat(40)}.${'b'.repeat(240)}.${'c'.repeat(43)}`,
+      user: {
+        id: 'aa27599a-b279-42f7-bc87-0425c909c6c4',
+        name: 'Multi Role User',
+        email: 'multi@example.com',
+        individual_id: '22222222-2222-2222-2222-222222222222',
+      },
+      roles,
+      activeRoleId: roles[0].id,
+    };
+    const login = await runRequest(new Request('http://localhost/login'), () =>
+      session.setSession(payload),
+    );
+    const pair = sessionPair(login.response);
+    expect(pair.length).toBeLessThan(2048);
+
+    const { result } = await runRequest(
+      new Request('http://localhost/me', { headers: { cookie: pair } }),
+      () => session.getSession(),
+    );
+    expect(result).toEqual(payload);
+  });
+
   it('no cookie, foreign cookies, or a tampered value all read as null', async () => {
     const session = await loadSession('secret-one');
     const login = await runRequest(new Request('http://localhost/login'), () =>

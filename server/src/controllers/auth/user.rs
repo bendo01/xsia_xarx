@@ -938,21 +938,8 @@ pub async fn forgot_password(
 
         email::enqueue_email(queue, &job).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-        let wa_text = format!("You requested a password reset. Use the following token to reset your password:\n{}", reset_token);
-        
-        let wa_config = crate::config::openwa::OpenwaConfig::load_or_env(db).await;
-        let wa_sender = crate::services::messenger::openwa::OpenWaSender::new(wa_config);
-        
-        let wa_link = match wa_sender.send_message(&phone_number, &wa_text).await {
-            Ok(_) => "".to_string(),
-            Err(e) => {
-                tracing::error!("Failed to send WA message: {}", e);
-                format!("https://wa.me/{}?text={}", phone_number, urlencoding::encode(&wa_text))
-            }
-        };
-
         return Ok(Json(ForgotPasswordResponse {
-            wa_link,
+            wa_link: String::new(),
             message: "Password reset link has been sent to your email.".to_string(),
         }));
     }
@@ -1014,32 +1001,8 @@ pub async fn reset_password(
         .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
     email::enqueue_email(queue, &job).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-    // Get phone number to create WA link
-    let phone = crate::models::contact::master::phones::Entity::find()
-        .filter(crate::models::contact::master::phones::Column::PhoneableType.eq(crate::models::contact::master::owner_types::INDIVIDUAL))
-        .filter(crate::models::contact::master::phones::Column::PhoneableId.eq(updated_user.individual_id))
-        .filter(crate::models::contact::master::phones::Column::DeletedAt.is_null())
-        .one(db)
-        .await
-        .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
-
-    let wa_link = if let Some(p) = phone {
-        let wa_text = "Your password has been successfully reset.";
-        let wa_config = crate::config::openwa::OpenwaConfig::load_or_env(db).await;
-        let wa_sender = crate::services::messenger::openwa::OpenWaSender::new(wa_config);
-        match wa_sender.send_message(&p.phone_number, wa_text).await {
-            Ok(_) => "".to_string(),
-            Err(e) => {
-                tracing::error!("Failed to send WA message: {}", e);
-                format!("https://wa.me/{}?text={}", p.phone_number, urlencoding::encode(wa_text))
-            }
-        }
-    } else {
-        "".to_string()
-    };
-
     Ok(Json(ForgotPasswordResponse {
-        wa_link,
+        wa_link: String::new(),
         message: "Password has been successfully reset. You can now login.".to_string(),
     }))
 }
@@ -1273,30 +1236,10 @@ pub async fn resend_verification_token(
 
         let updated_user = active_model.update(db).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-        let wa_text = format!("Please verify your email by entering the following token:\n{}", verification_token);
         let job = crate::mailers::auth::verify_email(&updated_user.name, &payload.email, &verification_token)
             .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
         email::enqueue_email(queue, &job).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
-
-        {
-            let individual_id = updated_user.individual_id;
-            let phone = crate::models::contact::master::phones::Entity::find()
-                .filter(crate::models::contact::master::phones::Column::PhoneableType.eq(crate::models::contact::master::owner_types::INDIVIDUAL))
-                .filter(crate::models::contact::master::phones::Column::PhoneableId.eq(individual_id))
-                .filter(crate::models::contact::master::phones::Column::DeletedAt.is_null())
-                .one(db)
-                .await
-                .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
-
-            if let Some(p) = phone {
-                let wa_config = crate::config::openwa::OpenwaConfig::load_or_env(db).await;
-                let wa_sender = crate::services::messenger::openwa::OpenWaSender::new(wa_config);
-                if let Err(e) = wa_sender.send_message(&p.phone_number, &wa_text).await {
-                    tracing::error!("Failed to send WA message: {}", e);
-                }
-            }
-        }
     }
 
     Ok(Json(MessageResponse {
@@ -1470,27 +1413,15 @@ pub async fn account_acquisition(
         phone_active.insert(db).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
     }
 
-    // 9. Send email and open WA
+    // 9. Send email notification
     let job = crate::mailers::auth::account_created(&individual.name, &payload.email)
         .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
     email::enqueue_email(queue, &job).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
-    let wa_text = "Your account has been successfully created.";
-    let wa_config = crate::config::openwa::OpenwaConfig::load_or_env(db).await;
-    let wa_sender = crate::services::messenger::openwa::OpenWaSender::new(wa_config);
-    
-    let wa_link = match wa_sender.send_message(&payload.phone_number, wa_text).await {
-        Ok(_) => "".to_string(),
-        Err(e) => {
-            tracing::error!("Failed to send WA message: {}", e);
-            format!("https://wa.me/{}?text={}", payload.phone_number, urlencoding::encode(wa_text))
-        }
-    };
-
-    Ok(Json(AccountAcquisitionResponse { 
-        wa_link,
-        message: "Akun berhasil dibuat.".to_string()
+    Ok(Json(AccountAcquisitionResponse {
+        wa_link: String::new(),
+        message: "Akun berhasil dibuat.".to_string(),
     }))
 }
 

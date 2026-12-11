@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileRoutes } from 'filesystem-routing/vite';
 import { defineConfig } from 'vitest/config';
@@ -10,6 +12,40 @@ export default defineConfig({
   // `vite build` emits client assets to dist/client and the request handler
   // to dist/server, plus the Node server (dist/server/node.js) `npm start` runs.
   plugins: [
+    // Dev-only workaround for @solidjs/start-devtools: its error viewer fetches
+    // server stack frames via `GET /@fs/<abs-path>` without `?raw`, causing Vite
+    // to run client import-analysis on server-only modules (`virtual:solid-env/server`)
+    // and pop up a Vite error overlay that hides the actual server error.
+    {
+      name: 'devtools-raw-server-frames',
+      apply: 'serve',
+      configureServer(server) {
+        const root = server.config.root.replace(/\\/g, '/').replace(/\/+$/, '');
+        const serverPaths = [`${root}/src/server/`, `${root}/src/routes/api/`, `${root}/src/middleware.ts`];
+        const isServerFile = (p: string) =>
+          serverPaths.some((prefix) => (prefix.endsWith('/') ? p.startsWith(prefix) : p === prefix));
+
+        server.middlewares.use((req, res, next) => {
+          if (req.method !== 'GET' || !req.url?.startsWith('/@fs/')) return next();
+          if (req.headers['sec-fetch-dest'] === 'script') return next();
+          let fsPath: string;
+          try {
+            fsPath = decodeURIComponent(req.url.split('?')[0]).slice('/@fs'.length);
+          } catch {
+            return next();
+          }
+          const resolved = path.resolve(fsPath).replace(/\\/g, '/');
+          if (!isServerFile(resolved)) return next();
+
+          readFile(resolved, 'utf8')
+            .then((content) => {
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.end(content);
+            })
+            .catch(() => next());
+        });
+      },
+    },
     tailwindcss(),
     solid({
       start: {

@@ -12,6 +12,7 @@
 // Never put secrets in it. (The virtual:solid-env/server import is also the
 // server-only boundary: pulling this module into client code fails the
 // build, naming the importer.)
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { getRequestEvent } from '@solidjs/web';
 import type { RequestEvent, ResponseStub } from '@solidjs/web';
 import { createCookie } from '@remix-run/cookie';
@@ -30,6 +31,21 @@ export interface SessionData {
 }
 
 const MAX_AGE = 60 * 60 * 24 * 7; // seconds — drives cookie Max-Age AND the enforced expiry
+const COMPRESSED_PREFIX = 'z_';
+
+// Deflate + base64url shrinks multi-role sessions (~3-4x) and avoids double
+// base64 encoding, keeping accounts with many roles well under the 4096-byte
+// browser cookie limit (RFC 6265) while still reading legacy base64 cookies.
+function encodeSessionValue(value: string): string {
+  return COMPRESSED_PREFIX + deflateRawSync(value).toString('base64url');
+}
+
+function decodeSessionValue(value: string): string {
+  if (value.startsWith(COMPRESSED_PREFIX)) {
+    return inflateRawSync(Buffer.from(value.slice(COMPRESSED_PREFIX.length), 'base64url')).toString('utf8');
+  }
+  return Buffer.from(value, 'base64').toString('utf8');
+}
 
 // Rotation: SESSION_SECRET is comma-separated, newest first — the first
 // entry signs, every entry verifies. To rotate, prepend the new secret
@@ -51,6 +67,8 @@ const cookie = createCookie('session', {
   secure: true,
   sameSite: 'Lax',
   maxAge: MAX_AGE,
+  encode: encodeSessionValue,
+  decode: decodeSessionValue,
 });
 
 function event(): RequestEvent & { response: ResponseStub } {
