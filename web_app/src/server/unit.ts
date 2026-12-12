@@ -4,11 +4,29 @@ import { markSafeError } from '@solidjs/web';
 import { apiFetch, apiPaginated } from './api';
 import type { AuthState } from './auth';
 import { asList } from '../lib/student-select';
+import {
+  pickStratifiedSample,
+  summarizeCourses,
+  summarizeHomebases,
+  summarizeIndividualDemographics,
+  summarizeOperations,
+  summarizeStudentActivities,
+  summarizeUnitStudents,
+  type UnitDeepAnalytics,
+} from '../lib/unit-analytics';
 import { resolveUnitId } from '../lib/unit-select';
 import { isUuid } from '../lib/validation';
 
 type Raw = Record<string, any>;
 const enc = encodeURIComponent;
+
+async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  }
+  return out;
+}
 
 /**
  * The unit this signed-in user works in. A real UUID in the URL is taken as is (the API's data
@@ -45,6 +63,114 @@ export async function loadUnitDashboard(unitId: string): Promise<Raw> {
   const body = (raw.data ?? raw) as Raw;
   if (!body || !body.id) throw markSafeError(new Error('Unit not found'));
   return body;
+}
+
+// Short-lived per-role cache for the deep unit analytics (individual demographics + academic
+// distributions). Keyed by caller scope + unitId so permissions are never shared across roles.
+const DEEP_TTL_MS = 5 * 60_000;
+const deepCache = new Map<string, { at: number; data: UnitDeepAnalytics }>();
+
+/** Forget cached deep unit analytics (tests). */
+export function resetUnitDeepAnalyticsCache() {
+  deepCache.clear();
+}
+
+const emptyPage = () => ({ data: [] as Raw[], pagination: { page: 1, per_page: 200, total_page: 1, total_data: 0 } });
+
+/**
+ * In-depth unit analytics beyond the base dashboard endpoint: student marital status, religion,
+ * gender, age, education, occupation, income, special-needs/KIP flags, data completeness,
+ * IPK/IPS/SKS performance tiers, entry pathways, course readiness, admission funnel, and
+ * homebase lecturer breakdown.
+ */
+export async function loadUnitDeepAnalytics(unitId: string, scope: string): Promise<UnitDeepAnalytics> {
+  const key = `${scope}:${unitId}`;
+  const hit = deepCache.get(key);
+  if (hit && Date.now() - hit.at < DEEP_TTL_MS) return hit.data;
+
+  const [studentsP1, activitiesP1, coursesRes, campaignsRes, teachesRes, homebasesRes] = await Promise.all([
+    apiPaginated<Raw>('academic/student/master/students', { page: 1, per_page: 200, unit_id: unitId }).catch(emptyPage),
+    apiPaginated<Raw>('academic/student/campaign/student-activities', { page: 1, per_page: 200, unit_id: unitId }).catch(emptyPage),
+    apiPaginated<Raw>('academic/course/master/courses', { page: 1, per_page: 500, unit_id: unitId }).catch(emptyPage),
+    apiPaginated<Raw>('academic/campaign/transaction/activities', { page: 1, per_page: 100, unit_id: unitId }).catch(emptyPage),
+    apiPaginated<Raw>('academic/campaign/transaction/teaches', { page: 1, per_page: 200, unit_id: unitId }).catch(emptyPage),
+    apiPaginated<Raw>('academic/lecturer/transaction/homebases', { page: 1, per_page: 200, unit_id: unitId }).catch(emptyPage),
+  ]);
+
+  // Fetch additional student & activity pages in parallel (bounded for responsiveness).
+  const extraStudentPages = Math.min(studentsP1.pagination.total_page, 5);
+  const extraActivityPages = Math.min(activitiesP1.pagination.total_page, 3);
+  const [moreStudents, moreActivities] = await Promise.all([
+    extraStudentPages > 1
+      ? Promise.all(
+          Array.from({ length: extraStudentPages - 1 }, (_, i) =>
+            apiPaginated<Raw>('academic/student/master/students', { page: i + 2, per_page: 200, unit_id: unitId })
+              .then((r) => r.data)
+              .catch(() => [] as Raw[]),
+          ),
+        )
+      : Promise.resolve([] as Raw[][]),
+    extraActivityPages > 1
+      ? Promise.all(
+          Array.from({ length: extraActivityPages - 1 }, (_, i) =>
+            apiPaginated<Raw>('academic/student/campaign/student-activities', { page: i + 2, per_page: 200, unit_id: unitId })
+              .then((r) => r.data)
+              .catch(() => [] as Raw[]),
+          ),
+        )
+      : Promise.resolve([] as Raw[][]),
+  ]);
+
+  const students = [...studentsP1.data, ...moreStudents.flat()].filter((s) => !s.unit_id || s.unit_id === unitId);
+  const activities = [...activitiesP1.data, ...moreActivities.flat()].filter((a) => !a.unit_id || a.unit_id === unitId);
+  const courses = coursesRes.data.filter((c) => !c.unit_id || c.unit_id === unitId);
+  const campaigns = campaignsRes.data.filter((a) => !a.unit_id || a.unit_id === unitId);
+  const teaches = teachesRes.data.filter((t) => !teachUnit(t) || teachUnit(t) === unitId);
+  const homebases = homebasesRes.data.filter((h) => !h.unit_id || h.unit_id === unitId);
+
+  // Deduplicate student individuals for demographic enrichment.
+  const uniquePeople: { individualId: string; cohort: string }[] = [];
+  const seenPeople = new Set<string>();
+  for (const s of students) {
+    const id = String(s.individual_id ?? '');
+    if (!id || !isUuid(id) || seenPeople.has(id)) continue;
+    seenPeople.add(id);
+    uniquePeople.push({
+      individualId: id,
+      cohort: String(s.academic_year_name ?? s.academic_year?.name ?? ''),
+    });
+  }
+
+  // Full census up to 160 unique students; otherwise a deterministic stratified sample across cohorts.
+  const targetPeople =
+    uniquePeople.length <= 160 ? uniquePeople : pickStratifiedSample(uniquePeople, 120, (p) => p.cohort);
+
+  const fetchedIndividuals = await inBatches(targetPeople, 12, async (item) => {
+    const raw = await apiFetch<Raw>(`person/master/individual/${enc(item.individualId)}`).catch(() => null);
+    const detail = (raw?.data ?? raw) as Raw | null;
+    return detail && typeof detail === 'object' ? { detail, cohort: item.cohort } : null;
+  });
+  const individualRecords = fetchedIndividuals.filter((r): r is { detail: Raw; cohort: string } => r !== null);
+
+  const studentSummary = summarizeUnitStudents(students, studentsP1.pagination.total_data);
+  const demographicSummary = summarizeIndividualDemographics(individualRecords, studentSummary.totalStudents);
+  const activitySummary = summarizeStudentActivities(activities);
+  const courseSummary = summarizeCourses(courses);
+  const operationsSummary = summarizeOperations(campaigns, teaches);
+  const lecturerSummary = summarizeHomebases(homebases);
+
+  const data: UnitDeepAnalytics = {
+    ...studentSummary,
+    ...demographicSummary,
+    ...activitySummary,
+    courses: courseSummary,
+    operations: operationsSummary,
+    lecturers: lecturerSummary,
+  };
+
+  deepCache.set(key, { at: Date.now(), data });
+  if (deepCache.size > 200) deepCache.delete(deepCache.keys().next().value as string);
+  return data;
 }
 
 export interface StudentFilter {

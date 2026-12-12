@@ -5,8 +5,9 @@ import { requireAuth } from '../server/auth';
 import { loadUnitActivityDetail } from '../server/enrollment';
 import { loadStudentProfile } from '../server/student';
 import {
-  loadAcademicYearOptions, loadStudentFilters, loadUnitActivityOptions, loadUnitActivities, loadUnitDashboard, loadUnitLecturers,
-  loadUnitStaff, loadUnitStudent, loadUnitStudents, loadUnitTeach, loadUnitTeaches, resolveMyUnit,
+  loadAcademicYearOptions, loadStudentFilters, loadUnitActivityOptions, loadUnitActivities, loadUnitDashboard,
+  loadUnitDeepAnalytics, loadUnitLecturers, loadUnitStaff, loadUnitStudent, loadUnitStudents, loadUnitTeach,
+  loadUnitTeaches, resolveMyUnit,
 } from '../server/unit';
 
 export const getUnitDashboard = query(async (rawId: string) => {
@@ -14,6 +15,15 @@ export const getUnitDashboard = query(async (rawId: string) => {
   const auth = await requireAuth();
   return loadUnitDashboard(await resolveMyUnit(auth, rawId));
 }, 'unit-dashboard');
+
+/** Deep demographic, academic-performance, course-readiness and operational analytics for a unit. */
+export const getUnitDeepAnalytics = query(async (rawId: string) => {
+  'use server';
+  const auth = await requireAuth();
+  const unitId = await resolveMyUnit(auth, rawId);
+  const scope = `${auth.activeRoleItem?.name ?? ''}:${auth.activeRoleItem?.id ?? auth.user?.id ?? ''}`;
+  return loadUnitDeepAnalytics(unitId, scope);
+}, 'unit-deep-analytics');
 
 /** My unit's students (filters in the URL) plus the options for the filter selects. */
 export const getUnitStudents = query(async (page: number, search: string, yearId: string, statusId: string, sort: string) => {
@@ -79,5 +89,6 @@ export const getUnitTeach = query(async (teachId: string) => {
 
 export const getUnitStaff = query(async (page: number, search: string) => {
   'use server';
-  return loadUnitStaff(await resolveMyUnit(await requireAuth()), page, search);
+  const unitId = await resolveMyUnit(await requireAuth());
+  return loadUnitStaff(unitId, page, search);
 }, 'unit-staff');
