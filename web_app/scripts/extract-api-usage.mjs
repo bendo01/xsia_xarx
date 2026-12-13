@@ -49,8 +49,10 @@ export const AREAS = {
   student: [
     { file: 'server/student.ts' },
     { file: 'server/enrollment.ts' },
+    { file: 'server/student-attendance.ts' },
     { file: 'routes/api/student/print/[kind]/[id].ts' },
     { file: 'routes/api/realtime/enrollment/[id].ts' },
+    { file: 'routes/api/realtime/student-attendance.ts' },
   ],
   _shared: [{ file: 'server/auth.ts' }],
 };

@@ -2324,6 +2324,13 @@
           ]
         },
         {
+          "method": "POST",
+          "path": "academic/campaign/transaction/attendance-scan",
+          "sources": [
+            "server/student-attendance.ts:14"
+          ]
+        },
+        {
           "method": "GET",
           "path": "academic/campaign/transaction/class-codes/{}",
           "sources": [

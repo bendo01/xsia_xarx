@@ -142,6 +142,7 @@ export const id: TranslationSchema = {
             academicActivities: 'Aktivitas Akademik',
             semesterActivities: 'Aktivitas Semester (KRS/KHS)',
             courseEnrollment: 'Pengisian KRS / Rencana Studi',
+            attendanceScan: 'Presensi QR-Code',
             admittedStudents: 'Daftar Mahasiswa Diterima',
         },
         lecturer: {

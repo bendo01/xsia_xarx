@@ -1,11 +1,13 @@
 // Attendance data layer: a query for the meeting list, plain server functions for the rest.
 import { query } from '@solidjs/router';
+import { markSafeError } from '@solidjs/web';
 
 import { requireAuth } from '../server/auth';
 import {
   assertClassOpen, closeQrSession, isClassLocked, currentQrToken, loadMeetings, loadRoster, openQrSession, saveRoster,
 } from '../server/attendance';
-import type { QrToken, RosterResponse } from './attendance-types';
+import { scanAttendanceQr } from '../server/student-attendance';
+import type { QrToken, RosterResponse, ScanResult } from './attendance-types';
 
 export const getMeetings = query(async (teachId: string) => {
   'use server';
@@ -40,4 +42,10 @@ export async function stopQr(meetingId: string): Promise<void> {
   'use server';
   await requireAuth();
   await closeQrSession(meetingId);
+}
+export async function scanQr(token: string): Promise<ScanResult> {
+  'use server';
+  const auth = await requireAuth();
+  if (auth.activeRole !== 'student') throw markSafeError(new Error('Only students can scan attendance QR codes'));
+  return scanAttendanceQr(token);
 }

@@ -4,8 +4,9 @@ import { activeGroupKeys, buildNavTree, getMenuForRole, isMenuItemActive, type N
 describe('getMenuForRole', () => {
   it('student menu starts with the profile page of their individual record', () => {
     const m = getMenuForRole('student', { user: { individual_id: 'ind-1' } });
-    expect(m.map((i) => i.id)).toEqual(['profile', 'advisers', 'activities', 'directory', 'change-password']);
+    expect(m.map((i) => i.id)).toEqual(['profile', 'advisers', 'activities', 'attendance-scan', 'directory', 'change-password']);
     expect(m[0].href).toBe('/student/person/master/individual/ind-1');
+    expect(m.find((i) => i.id === 'attendance-scan')?.href).toBe('/student/academic/student/campaign/attendance/scan');
   });
   it('lecturer menu', () => {
     const m = getMenuForRole('lecturer', { user: { individual_id: 'i' } });

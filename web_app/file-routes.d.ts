@@ -227,6 +227,13 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/api/realtime/student-attendance";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/realtime/student-attendance"), Extract<"GET", keyof typeof import("./src/routes/api/realtime/student-attendance")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/realtime/student-attendance"), Extract<"GET", keyof typeof import("./src/routes/api/realtime/student-attendance")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/api/student/print/:kind/:id";
       page: false;
       $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/student/print/[kind]/[id]"), Extract<"GET", keyof typeof import("./src/routes/api/student/print/[kind]/[id]")>>>;
@@ -966,6 +973,12 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/student/academic/student/campaign/activity/index"), Extract<"route", keyof typeof import("./src/routes/student/academic/student/campaign/activity/index")>>>;
     },
     {
+      path: "/student/academic/student/campaign/attendance/scan";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/student/academic/student/campaign/attendance/scan"), Extract<"default", keyof typeof import("./src/routes/student/academic/student/campaign/attendance/scan")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/student/academic/student/master/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/student/academic/student/master/index"), Extract<"default", keyof typeof import("./src/routes/student/academic/student/master/index")>>>;
@@ -1060,6 +1073,14 @@ declare module "virtual:file-routes" {
           page: true;
           $component: FileRouteLazyRef<Pick<typeof import("./src/routes/student/academic/student/campaign/activity/[id]/index"), Extract<"default", keyof typeof import("./src/routes/student/academic/student/campaign/activity/[id]/index")>>>;
           $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/student/academic/student/campaign/activity/[id]/index"), Extract<"route", keyof typeof import("./src/routes/student/academic/student/campaign/activity/[id]/index")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/academic/student/campaign/attendance/scan";
+          id: "/academic/student/campaign/attendance/scan";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/student/academic/student/campaign/attendance/scan"), Extract<"default", keyof typeof import("./src/routes/student/academic/student/campaign/attendance/scan")>>>;
+          $$route?: undefined;
           children?: undefined;
         },
         {

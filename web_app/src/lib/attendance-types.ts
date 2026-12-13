@@ -32,3 +32,9 @@ export interface QrToken {
   token: string;
   expires_in: number;
 }
+export interface ScanResult {
+  meeting_id: string;
+  teach_id: string;
+  sequence: number;
+  attend_type: AttendTypeOption;
+}

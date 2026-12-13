@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import LockStatus from './LockStatus';
 import PrintLink from './PrintLink';
+import QrScanner from './QrScanner';
 import StatusBadge from './StatusBadge';
 
 // The padlock paths differ: a closed lock's shackle ends at "v4", the open one's at "9.9-1".
@@ -68,5 +69,13 @@ describe('StatusBadge', () => {
   it('shows a dash in grey when there is no status', () => {
     expect(renderToString(() => <StatusBadge name={null} />)).toContain('>-<');
     expect(renderToString(() => <StatusBadge name={null} />)).toContain('slate');
+  });
+});
+
+describe('QrScanner', () => {
+  it('renders camera placeholder markup cleanly during SSR', () => {
+    const html = renderToString(() => <QrScanner onDetect={() => {}} />);
+    expect(html).toContain('<video');
+    expect(html).toContain('<canvas');
   });
 });

@@ -15,6 +15,6 @@ export function skeletonKind(pathname: string): SkeletonKind {
   ) {
     return 'dashboard';
   }
-  if (/\/(create|edit|attendance|grade|enrollment)$/.test(p) || /(?<!\/institution)\/[0-9a-f]{8}-[0-9a-f-]{27}(\/(edit|attendance|grade|enrollment))?$/i.test(p)) return 'detail';
+  if (/\/(create|edit|attendance|grade|enrollment|scan)$/.test(p) || /(?<!\/institution)\/[0-9a-f]{8}-[0-9a-f-]{27}(\/(edit|attendance|grade|enrollment))?$/i.test(p)) return 'detail';
   return 'list';
 }

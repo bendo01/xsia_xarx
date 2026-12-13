@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, GraduationCap, House, Library, Lock, LockOpen, Presentation, Printer, Tags, User, Users } from '@lucide/solid';
+import { BookOpen, ClipboardList, GraduationCap, House, Library, Lock, LockOpen, Presentation, Printer, QrCode, Tags, User, Users } from '@lucide/solid';
 import { Match, Switch } from 'solid-js';
 
 import type { IconName } from '../../lib/menu';
@@ -19,6 +19,7 @@ export function Icon(props: { name: IconName; class?: string }) {
       <Match when={props.name === 'library'}><Library class={cls()} /></Match>
       <Match when={props.name === 'clipboard'}><ClipboardList class={cls()} /></Match>
       <Match when={props.name === 'tags'}><Tags class={cls()} /></Match>
+      <Match when={props.name === 'qrcode'}><QrCode class={cls()} /></Match>
     </Switch>
   );
 }

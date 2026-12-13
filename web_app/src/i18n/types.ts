@@ -135,6 +135,7 @@ export interface TranslationSchema {
             academicActivities: string;
             semesterActivities: string;
             courseEnrollment: string;
+            attendanceScan: string;
             admittedStudents: string;
         };
         lecturer: {

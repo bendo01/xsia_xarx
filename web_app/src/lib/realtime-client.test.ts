@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { openEnrollmentFeed, parseMeetingMessage, parseFeedMessage, type FeedEvent } from './realtime-client';
+import {
+  openEnrollmentFeed,
+  openStudentAttendanceFeed,
+  parseFeedMessage,
+  parseMeetingMessage,
+  parseStudentAttendanceMessage,
+  type FeedEvent,
+  type StudentAttendanceEvent,
+} from './realtime-client';
 
 const T = '123e4567-e89b-42d3-a456-426614174011';
 
@@ -85,5 +93,70 @@ describe('parseMeetingMessage', () => {
     expect(parseMeetingMessage(JSON.stringify({ channel: `teach:${M}`, data: { type: 'attendance_changed', student_id: 's' } }))).toBeNull();
     expect(parseMeetingMessage(JSON.stringify({ channel: `meeting:${M}`, data: { type: 'x' } }))).toBeNull();
     expect(parseMeetingMessage('nope')).toBeNull();
+  });
+});
+
+describe('parseStudentAttendanceMessage & openStudentAttendanceFeed', () => {
+  const S = '22222222-2222-4222-8222-222222222222';
+  const M = '11111111-1111-4111-8111-111111111111';
+
+  it('reads student attendance confirmations for qr and manual updates', () => {
+    const raw = JSON.stringify({
+      channel: `student-attendance:${S}`,
+      data: {
+        type: 'attendance_changed',
+        meeting_id: M,
+        teach_id: T,
+        sequence: 8,
+        meeting_type: 'midterm',
+        attend_type_name: 'Hadir',
+        method: 'qr',
+      },
+    });
+    expect(parseStudentAttendanceMessage(raw)).toEqual({
+      kind: 'attendance',
+      meetingId: M,
+      teachId: T,
+      sequence: 8,
+      meetingType: 'midterm',
+      attendTypeName: 'Hadir',
+      method: 'qr',
+    });
+  });
+
+  it('ignores unrelated channels, wrong types, missing sequence and junk', () => {
+    expect(parseStudentAttendanceMessage(JSON.stringify({ channel: `meeting:${M}`, data: { type: 'attendance_changed', sequence: 1 } }))).toBeNull();
+    expect(parseStudentAttendanceMessage(JSON.stringify({ channel: `student-attendance:${S}`, data: { type: 'other', sequence: 1 } }))).toBeNull();
+    expect(parseStudentAttendanceMessage(JSON.stringify({ channel: `student-attendance:${S}`, data: { type: 'attendance_changed' } }))).toBeNull();
+    expect(parseStudentAttendanceMessage('not json')).toBeNull();
+  });
+
+  it('connects to the student-attendance SSE relay and forwards events', () => {
+    const events: StudentAttendanceEvent[] = [];
+    const status: boolean[] = [];
+    const feed = openStudentAttendanceFeed(
+      { onEvent: (e) => events.push(e), onStatus: (s) => status.push(s) },
+      FakeEventSource as unknown as typeof EventSource,
+    );
+    const es = FakeEventSource.last;
+    expect(es.url).toBe('/api/realtime/student-attendance');
+    es.emit('ready');
+    es.emit('message', JSON.stringify({
+      channel: `student-attendance:${S}`,
+      data: { type: 'attendance_changed', meeting_id: M, teach_id: T, sequence: 3, meeting_type: 'regular', attend_type_name: 'Hadir', method: 'manual' },
+    }));
+    expect(status).toEqual([true]);
+    expect(events).toEqual([{
+      kind: 'attendance',
+      meetingId: M,
+      teachId: T,
+      sequence: 3,
+      meetingType: 'regular',
+      attendTypeName: 'Hadir',
+      method: 'manual',
+    }]);
+    feed.close();
+    expect(es.closed).toBe(true);
+    expect(status.at(-1)).toBe(false);
   });
 });

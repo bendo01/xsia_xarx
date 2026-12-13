@@ -121,3 +121,68 @@ export function openMeetingFeed(
     },
   };
 }
+
+/** An attendance confirmation pushed to the signed-in student (QR scan or lecturer edit). */
+export type StudentAttendanceEvent =
+  | {
+      kind: 'attendance';
+      meetingId: string;
+      teachId: string;
+      sequence: number;
+      meetingType: 'regular' | 'midterm' | 'final';
+      attendTypeName: string;
+      method: 'manual' | 'qr' | null;
+    }
+  | { kind: 'resync' };
+
+export function parseStudentAttendanceMessage(raw: string): StudentAttendanceEvent | null {
+  let msg: { channel?: unknown; data?: Record<string, unknown> };
+  try {
+    msg = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const d = msg.data ?? {};
+  if (typeof msg.channel !== 'string' || !msg.channel.startsWith('student-attendance:')) return null;
+  if (d.type !== 'attendance_changed' || typeof d.sequence !== 'number') return null;
+  const mt = d.meeting_type === 'midterm' || d.meeting_type === 'final' ? d.meeting_type : 'regular';
+  return {
+    kind: 'attendance',
+    meetingId: typeof d.meeting_id === 'string' ? d.meeting_id : '',
+    teachId: typeof d.teach_id === 'string' ? d.teach_id : '',
+    sequence: d.sequence,
+    meetingType: mt,
+    attendTypeName: typeof d.attend_type_name === 'string' && d.attend_type_name ? d.attend_type_name : '-',
+    method: d.method === 'qr' || d.method === 'manual' ? d.method : null,
+  };
+}
+
+export function openStudentAttendanceFeed(
+  handlers: { onEvent(e: StudentAttendanceEvent): void; onStatus(live: boolean): void },
+  EventSourceImpl: typeof EventSource | undefined = typeof EventSource === 'undefined' ? undefined : EventSource,
+): Feed {
+  if (!EventSourceImpl) return { close() {} };
+  const source = new EventSourceImpl('/api/realtime/student-attendance');
+  let gap = false;
+  source.addEventListener('ready', () => {
+    handlers.onStatus(true);
+    if (gap) {
+      gap = false;
+      handlers.onEvent({ kind: 'resync' });
+    }
+  });
+  source.addEventListener('message', (ev) => {
+    const parsed = parseStudentAttendanceMessage((ev as MessageEvent).data);
+    if (parsed) handlers.onEvent(parsed);
+  });
+  source.onerror = () => {
+    gap = true;
+    handlers.onStatus(false);
+  };
+  return {
+    close() {
+      source.close();
+      handlers.onStatus(false);
+    },
+  };
+}

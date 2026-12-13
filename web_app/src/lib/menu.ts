@@ -4,7 +4,7 @@
 import { ADMIN_RESOURCES, adminUrl } from './admin-resources';
 import { getDashboardPathForRole, type DashboardContext } from './roles';
 
-export type IconName = 'user' | 'users' | 'book' | 'graduation' | 'lock' | 'unlock' | 'printer' | 'home' | 'chalkboard' | 'library' | 'clipboard' | 'tags';
+export type IconName = 'user' | 'users' | 'book' | 'graduation' | 'lock' | 'unlock' | 'printer' | 'home' | 'chalkboard' | 'library' | 'clipboard' | 'tags' | 'qrcode';
 
 export interface MenuItem {
   id: string;
@@ -132,6 +132,7 @@ export function getMenuForRole(roleKey: string, ctx: DashboardContext = {}): Men
         { id: 'profile', href: home, labelKey: 'menu.student.dashboardProfile', icon: 'user', exact: true },
         { id: 'advisers', href: '/student/academic/student/adviser', labelKey: 'menu.student.academicAdvisers', icon: 'users' },
         { id: 'activities', href: '/student/academic/student/campaign/activity', labelKey: 'menu.student.academicActivities', icon: 'book' },
+        { id: 'attendance-scan', href: '/student/academic/student/campaign/attendance/scan', labelKey: 'menu.student.attendanceScan', icon: 'qrcode' },
         { id: 'directory', href: '/student/academic/student/master', labelKey: 'menu.student.admittedStudents', icon: 'graduation' },
         changePassword,
       ];

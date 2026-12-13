@@ -142,6 +142,7 @@ export const en: TranslationSchema = {
             academicActivities: 'Academic Activities',
             semesterActivities: 'Semester Activities (KRS/KHS)',
             courseEnrollment: 'Course Enrollment (KRS)',
+            attendanceScan: 'QR-Code Attendance',
             admittedStudents: 'Admitted Students',
         },
         lecturer: {

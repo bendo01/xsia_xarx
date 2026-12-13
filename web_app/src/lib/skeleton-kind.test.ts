@@ -20,6 +20,7 @@ describe('skeletonKind', () => {
   it('forms and per-record pages are detail', () => {
     expect(skeletonKind('/course-department/academic/course/master/course/create')).toBe('detail');
     expect(skeletonKind(`/lecturer/academic/campaign/transaction/teach/${U}/attendance`)).toBe('detail');
+    expect(skeletonKind('/student/academic/student/campaign/attendance/scan')).toBe('detail');
     expect(skeletonKind(`/course-department/academic/course/master/course/${U}`)).toBe('detail');
   });
 });
