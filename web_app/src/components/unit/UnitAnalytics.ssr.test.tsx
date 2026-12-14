@@ -102,6 +102,7 @@ const MOCK_DEEP: UnitDeepAnalytics = {
   ageClassification: [{ name: 'Dewasa Muda', value: 110 }],
   education: [{ name: 'SMA / Sederajat', value: 95 }, { name: 'SMK', value: 25 }],
   occupation: [{ name: 'Pelajar / Mahasiswa', value: 102 }, { name: 'Karyawan Swasta', value: 18 }],
+  profession: [{ name: 'Pelajar', value: 100 }, { name: 'Teknisi', value: 20 }],
   income: [{ name: 'Rp 2.000.000 - Rp 4.999.999', value: 60 }],
   identificationType: [{ name: 'KTP', value: 120 }],
   residenceProvince: [{ name: 'Jawa Barat', value: 70 }, { name: 'DI Yogyakarta', value: 50 }],

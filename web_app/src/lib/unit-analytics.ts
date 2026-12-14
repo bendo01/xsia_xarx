@@ -131,6 +131,7 @@ export interface UnitDeepAnalytics {
   ageClassification: Slice[];
   education: Slice[];
   occupation: Slice[];
+  profession: Slice[];
   income: Slice[];
   identificationType: Slice[];
   residenceProvince: Slice[];
@@ -400,6 +401,7 @@ export function summarizeIndividualDemographics(
   const ageClass: string[] = [];
   const education: string[] = [];
   const occupation: string[] = [];
+  const profession: string[] = [];
   const income: string[] = [];
   const idType: string[] = [];
   const provinces: string[] = [];
@@ -436,6 +438,7 @@ export function summarizeIndividualDemographics(
     const ac = cleanLabel(detail.age_classification?.name ?? ind.age_classification?.name);
     const ed = cleanLabel(detail.education?.name ?? ind.education?.name);
     const occ = cleanLabel(detail.occupation?.name ?? ind.occupation?.name);
+    const prof = cleanLabel(detail.profession?.name ?? ind.profession?.name ?? detail.profession_name);
     const inc = cleanLabel(detail.income?.name ?? ind.income?.name);
     const idt = cleanLabel(detail.identification_type?.name ?? ind.identification_type?.name);
     const coh = cleanLabel(cohort);
@@ -446,6 +449,7 @@ export function summarizeIndividualDemographics(
     ageClass.push(ac);
     education.push(ed);
     occupation.push(occ);
+    profession.push(prof);
     income.push(inc);
     idType.push(idt);
 
@@ -530,6 +534,7 @@ export function summarizeIndividualDemographics(
     ageClassification: countMap(ageClass),
     education: countMap(education),
     occupation: countMap(occupation),
+    profession: countMap(profession),
     income: countMap(income),
     identificationType: countMap(idType),
     residenceProvince: countMap(provinces),
@@ -537,6 +542,8 @@ export function summarizeIndividualDemographics(
     completeness: { items: completenessItems, overallPct },
   };
 }
+
+export type IndividualDemographicsSummary = ReturnType<typeof summarizeIndividualDemographics>;
 
 const SKS_BUCKETS = ['< 12 SKS', '12–17 SKS', '18–20 SKS', '21–24 SKS', '> 24 SKS'] as const;
 

@@ -386,6 +386,7 @@ export default function UnitAnalytics(props: {
   const ageClassSlices = createMemo(() => localizeSlices(deep()?.ageClassification ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
   const educationSlices = createMemo(() => localizeSlices(deep()?.education ?? [], t('cd.unknownLabel')));
   const occupationSlices = createMemo(() => localizeSlices(deep()?.occupation ?? [], t('cd.unknownLabel')));
+  const professionSlices = createMemo(() => localizeSlices(deep()?.profession ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
   const incomeSlices = createMemo(() => localizeSlices(deep()?.income ?? [], t('cd.unknownLabel')));
   const idTypeSlices = createMemo(() => localizeSlices(deep()?.identificationType ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
   const provinceSlices = createMemo(() => localizeSlices(deep()?.residenceProvince ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
@@ -911,6 +912,7 @@ export default function UnitAnalytics(props: {
           {/* Socioeconomic Background */}
           <RankCard title={t('cd.priorEducation')} items={withOthers(educationSlices(), 7, t('cd.others'))} />
           <RankCard title={t('cd.studentOccupation')} items={occupationSlices()} kind="bar" limit={12} />
+          <RankCard title={t('cd.studentProfession')} items={professionSlices()} kind="bar" limit={12} />
           <RankCard title={t('cd.incomeBracket')} items={incomeSlices()} kind="bar" limit={10} />
           <RankCard title={t('cd.identificationType')} items={withOthers(idTypeSlices(), 6, t('cd.others'))} />
 

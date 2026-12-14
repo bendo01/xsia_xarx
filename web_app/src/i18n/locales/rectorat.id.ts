@@ -1511,7 +1511,7 @@ export const rtId: Record<string, string> = {
     sectionFaculties: "Ringkasan Fakultas & Jenjang Pendidikan",
     sectionFacultiesDesc: "Agregasi jumlah mahasiswa dan rata-rata IPK tertimbang berdasarkan fakultas (unit induk) dan jenjang.",
     sectionDemographics: "Demografi Mahasiswa & Komposisi Kurikulum",
-    sectionDemographicsDesc: "Sebaran status mahasiswa, komposisi gender, asal wilayah, tren agama, dan kategori mata kuliah.",
+    sectionDemographicsDesc: "Sebaran status mahasiswa, status pernikahan, agama, jenis kelamin, usia, asal wilayah, pendidikan, pekerjaan, profesi, penghasilan, dan kelengkapan data.",
     sectionLecturers: "Dosen & Sumber Daya Akademik",
     sectionLecturersDesc: "Distribusi dosen homebase per program studi, kelompok akademik, jabatan fungsional, dan perangkat unit.",
     enrollmentVsGpa: "Jumlah Mahasiswa vs Rata-rata IPK",

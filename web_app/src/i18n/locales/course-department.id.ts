@@ -724,6 +724,7 @@ export const cdId: Record<string, string> = {
     residenceProvince: 'Provinsi Tempat Tinggal',
     priorEducation: 'Latar Belakang Pendidikan',
     studentOccupation: 'Pekerjaan Mahasiswa',
+    studentProfession: 'Profesi Mahasiswa',
     incomeBracket: 'Kelompok Penghasilan',
     identificationType: 'Jenis Dokumen Identitas',
     specialFlagsTitle: 'Perlindungan Sosial, Inklusivitas & Cakupan Data',

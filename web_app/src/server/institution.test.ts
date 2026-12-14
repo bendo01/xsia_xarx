@@ -15,7 +15,9 @@ import {
   loadInstitutionClassCodeDetail,
   loadInstitutionCourseDetail,
   loadInstitutionCurriculumDetail,
+  loadInstitutionDemographics,
   loadInstitutionTeachDetail,
+  resetInstitutionDemographicsCache,
   resetUnitOptionsCache,
   resolveMyInstitution,
 } from './institution';
@@ -38,6 +40,7 @@ beforeEach(() => {
   apiMocks.apiFetch.mockReset();
   apiMocks.apiPaginated.mockReset();
   resetUnitOptionsCache();
+  resetInstitutionDemographicsCache();
 });
 
 describe('resolveMyInstitution', () => {
@@ -351,5 +354,77 @@ describe('loadInstitutionCourseDetail', () => {
     apiMocks.apiFetch.mockResolvedValue({ id: COURSE, code: 'X', name: 'Foreign', unit_id: OTHER });
     await expect(loadInstitutionCourseDetail(MINE, COURSE)).rejects.toThrow('Not found');
     await expect(loadInstitutionCourseDetail(MINE, 'not-a-uuid')).rejects.toThrow('Not found');
+  });
+});
+
+describe('loadInstitutionDemographics', () => {
+  const IND1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  const IND2 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
+
+  it('deduplicates student individuals, aggregates person references, and caches by scope', async () => {
+    apiMocks.apiPaginated.mockResolvedValueOnce({
+      data: [
+        { id: 's1', individual_id: IND1, unit_id: UNIT, academic_year_name: '20231', registered: true, nisn: '123', id_mahasiswa: 'f1' },
+        { id: 's2', individual_id: IND1, unit_id: UNIT, academic_year_name: '20231', registered: true }, // duplicate individual
+        { id: 's3', individual_id: IND2, unit_id: UNIT, academic_year_name: '20241', registered: false },
+      ],
+      pagination: { page: 1, per_page: 200, total_page: 1, total_data: 3 },
+    });
+    apiMocks.apiFetch.mockImplementation(async (path: string) => {
+      if (path === `person/master/individual/${IND1}`) {
+        return {
+          individual: { birth_date: '2004-01-10', is_special_need: false, is_social_protection_card_recipient: true, is_deceased: false },
+          gender: { name: 'Perempuan' },
+          religion: { name: 'Islam' },
+          marital_status: { name: 'Belum Kawin' },
+          education: { name: 'SMA' },
+          occupation: { name: 'Mahasiswa' },
+          profession: { name: 'Pelajar' },
+          income: { name: '< 2 Juta' },
+          identification_type: { name: 'KTP' },
+          age_classification: { name: 'Dewasa Muda' },
+          residences: [{ province_name: 'Jawa Barat' }],
+        };
+      }
+      if (path === `person/master/individual/${IND2}`) {
+        return {
+          individual: { birth_date: '2000-02-20', is_special_need: true, is_social_protection_card_recipient: false, is_deceased: false },
+          gender: { name: 'Laki-laki' },
+          religion: { name: 'Kristen' },
+          marital_status: { name: 'Kawin' },
+          education: { name: 'SMK' },
+          occupation: { name: 'Karyawan' },
+          profession: { name: 'Teknisi' },
+          income: { name: '2 - 5 Juta' },
+          identification_type: { name: 'KTP' },
+          age_classification: { name: 'Dewasa' },
+          residences: [{ province_name: 'DKI Jakarta' }],
+        };
+      }
+      return null;
+    });
+
+    const first = await loadInstitutionDemographics(MINE, 'role-1');
+    expect(first.totalStudents).toBe(3);
+    expect(first.demographicSample.sampled).toBe(2);
+    expect(first.maritalStatus).toEqual([
+      { name: 'Belum Kawin', value: 1 },
+      { name: 'Kawin', value: 1 },
+    ]);
+    expect(first.religion).toEqual([
+      { name: 'Islam', value: 1 },
+      { name: 'Kristen', value: 1 },
+    ]);
+    expect(first.profession).toEqual([
+      { name: 'Pelajar', value: 1 },
+      { name: 'Teknisi', value: 1 },
+    ]);
+    expect(first.flags).toEqual({ specialNeed: 1, kipKps: 1, deceased: 0 });
+    expect(apiMocks.apiFetch).toHaveBeenCalledTimes(2);
+
+    // Cached for the same scope + institution
+    const second = await loadInstitutionDemographics(MINE, 'role-1');
+    expect(second).toBe(first);
+    expect(apiMocks.apiPaginated).toHaveBeenCalledTimes(1);
   });
 });

@@ -19,10 +19,20 @@ import {
   yoyGrowthSpec,
 } from '../../lib/institution-analytics';
 import type { getInstitutionAnalytics } from '../../lib/institution-data';
+import {
+  ageDistributionSpec,
+  crossTabSpec,
+  localizeLine,
+  localizeSlices,
+  percentageBarsSpec,
+  type CompletenessKey,
+} from '../../lib/unit-analytics';
+import type { InstitutionDemographics } from '../../server/institution';
 import ChartJs from '../chart/ChartJs';
-import { ChartCard, RankCard, TrendCard } from '../chart/ChartPanels';
+import { BreakdownCard, ChartCard, RankCard, TrendCard } from '../chart/ChartPanels';
 import Kpi from '../chart/Kpi';
 import { Badge } from '../ui/badge';
+import { Skeleton } from '../ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 
 type Data = Awaited<ReturnType<typeof getInstitutionAnalytics>>;
@@ -45,6 +55,19 @@ const ratioClass = (r: number) =>
 
 const dec = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dec1 = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const intFmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
+const pctOf = (part: number, total: number) => (total > 0 ? dec1((part / total) * 100) : '0.0');
+
+const COMPLETENESS_LABELS: Record<CompletenessKey, string> = {
+  gender: 'cd.attrGender',
+  religion: 'cd.attrReligion',
+  maritalStatus: 'cd.attrMaritalStatus',
+  birthDate: 'cd.attrBirthDate',
+  education: 'cd.attrEducation',
+  occupation: 'cd.attrOccupation',
+  income: 'cd.attrIncome',
+  identificationType: 'cd.attrIdType',
+};
 
 function SectionHeader(props: { id: string; title: string; description?: string; right?: any }) {
   return (
@@ -82,6 +105,8 @@ export default function InstitutionDashboard(props: {
   data: Data;
   statuses: { name: string; value: number }[];
   summary?: { units: number | null; activities: number | null; candidates: number | null };
+  demographics?: InstitutionDemographics | null;
+  demographicsLoading?: boolean;
   query: string;
   selectedId: string;
   /** The selected program's dashboard panel, rendered by the page (it loads separately). Read once only. */
@@ -151,7 +176,59 @@ export default function InstitutionDashboard(props: {
       ? facultyStudentsVsGpaSpec(faculties(), t('rt.mahasiswa'), t('rt.ipk2'), formatNumber, dec)
       : null,
   );
-  const genderSlices = createMemo(() => seriesTotals(d().registrantTrend));
+  const demo = () => props.demographics ?? null;
+  const religionSlices = createMemo(() => {
+    const fromLine = seriesTotals(d().religionTrend);
+    if (fromLine.length > 0) return fromLine;
+    return localizeSlices(demo()?.religion ?? [], t('cd.unknownLabel'));
+  });
+  const genderSlices = createMemo(() => {
+    const fromLine = seriesTotals(d().registrantTrend);
+    if (fromLine.length > 0) return fromLine;
+    return localizeSlices(demo()?.gender ?? [], t('cd.unknownLabel'));
+  });
+  const maritalSlices = createMemo(() => localizeSlices(demo()?.maritalStatus ?? [], t('cd.unknownLabel')));
+  const ageClassSlices = createMemo(() => localizeSlices(demo()?.ageClassification ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
+  const educationSlices = createMemo(() => localizeSlices(demo()?.education ?? [], t('cd.unknownLabel')));
+  const occupationSlices = createMemo(() => localizeSlices(demo()?.occupation ?? [], t('cd.unknownLabel')));
+  const professionSlices = createMemo(() => localizeSlices(demo()?.profession ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
+  const incomeSlices = createMemo(() => localizeSlices(demo()?.income ?? [], t('cd.unknownLabel')));
+  const idTypeSlices = createMemo(() => localizeSlices(demo()?.identificationType ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
+  const provinceSlices = createMemo(() => localizeSlices(demo()?.residenceProvince ?? [], t('cd.unknownLabel'), { dropUnknown: true }));
+  const religionByGenderSpec = createMemo(() =>
+    crossTabSpec(localizeLine(demo()?.religionByGender ?? null, t('cd.unknownLabel')), intFmt),
+  );
+  const maritalByGenderSpec = createMemo(() =>
+    crossTabSpec(localizeLine(demo()?.maritalStatusByGender ?? null, t('cd.unknownLabel')), intFmt),
+  );
+  const maritalByCohortSpec = createMemo(() =>
+    crossTabSpec(localizeLine(demo()?.maritalStatusByCohort ?? null, t('cd.unknownLabel')), intFmt, {
+      stacked: true,
+      formatCategory: periodLabel,
+    }),
+  );
+  const ageSpec = createMemo(() =>
+    ageDistributionSpec(demo()?.age.buckets ?? [], t('rt.mahasiswa'), intFmt),
+  );
+  const completenessSpec = createMemo(() => {
+    const items = (demo()?.completeness.items ?? []).map((i) => ({
+      name: t(COMPLETENESS_LABELS[i.key]),
+      value: i.pct,
+    }));
+    return percentageBarsSpec(items, t('cd.demographicCompleteness'), '#0d9488');
+  });
+  const hasDemographicsSection = createMemo(
+    () =>
+      props.statuses.length > 0 ||
+      genderSlices().length > 0 ||
+      religionSlices().length > 0 ||
+      maritalSlices().length > 0 ||
+      d().studentRegions.length > 0 ||
+      d().religionTrend !== null ||
+      d().courseCategories.length > 0 ||
+      Boolean(props.demographicsLoading) ||
+      (demo()?.demographicSample.sampled ?? 0) > 0,
+  );
   const resourcesChart = createMemo(() =>
     programResourcesSpec(programs(), t('rt.kurikulum'), t('rt.unitStaff'), formatNumber, 12),
   );
@@ -431,13 +508,110 @@ export default function InstitutionDashboard(props: {
         </section>
       </Show>
 
-      {/* 5. Student Demographics & Curriculum Mix */}
-      <Show when={props.statuses.length > 0 || genderSlices().length > 0 || d().studentRegions.length > 0 || d().religionTrend || d().courseCategories.length > 0}>
+      {/* 5. Student Demographics, Person Reference Profile & Curriculum Mix */}
+      <Show when={hasDemographicsSection()}>
         <section class="space-y-4">
-          <SectionHeader id="demographics" title={t('rt.sectionDemographics')} description={t('rt.sectionDemographicsDesc')} />
+          <SectionHeader
+            id="demographics"
+            title={t('rt.sectionDemographics')}
+            description={t('rt.sectionDemographicsDesc')}
+            right={
+              <Show when={demo() && demo()!.demographicSample.sampled > 0}>
+                <Badge variant={demo()!.demographicSample.isSampled ? 'secondary' : 'success'}>
+                  {demo()!.demographicSample.isSampled
+                    ? t('cd.sampleBadge', {
+                        sampled: intFmt(demo()!.demographicSample.sampled),
+                        total: intFmt(demo()!.demographicSample.total),
+                      })
+                    : t('cd.censusBadge', { total: intFmt(demo()!.demographicSample.total) })}
+                </Badge>
+              </Show>
+            }
+          />
           <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Show when={props.demographicsLoading && !demo()}>
+              <div class="space-y-2 lg:col-span-2" aria-busy="true">
+                <p class="text-xs text-muted-foreground-1">{t('cd.loadingDeepAnalytics')}</p>
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                  <For each={[0, 1, 2, 3]}>
+                    {() => (
+                      <div class="space-y-4 rounded-xs border border-card-line bg-card p-5 shadow-2xs">
+                        <Skeleton class="h-4 w-48" />
+                        <Skeleton class="h-52 w-full" />
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
+
+            {/* Religion & Marital Status Focal Person Reference Charts */}
+            <BreakdownCard
+              title={t('cd.maritalStatusDist')}
+              hint={t('cd.maritalStatusHint')}
+              items={maritalSlices()}
+              wide
+            />
+            <Show when={maritalByGenderSpec()}>
+              {(spec) => (
+                <ChartCard title={t('cd.maritalByGender')} hint={t('cd.maritalByGenderHint')}>
+                  <ChartJs ariaLabel={t('cd.maritalByGender')} height={260} spec={spec()} />
+                </ChartCard>
+              )}
+            </Show>
+            <Show when={maritalByCohortSpec()}>
+              {(spec) => (
+                <ChartCard title={t('cd.maritalByCohort')} hint={t('cd.maritalByCohortHint')}>
+                  <ChartJs ariaLabel={t('cd.maritalByCohort')} height={260} spec={spec()} />
+                </ChartCard>
+              )}
+            </Show>
+
+            <BreakdownCard
+              title={t('cd.religionOverall')}
+              hint={t('cd.religionOverallHint')}
+              items={religionSlices()}
+              wide
+            />
+            <TrendCard
+              title={t('cd.studentDistributionByReligion')}
+              hint={t('cd.religionTrendHint')}
+              line={d().religionTrend}
+              wide={!religionByGenderSpec()}
+            />
+            <Show when={religionByGenderSpec()}>
+              {(spec) => (
+                <ChartCard title={t('cd.religionByGender')} hint={t('cd.religionByGenderHint')}>
+                  <ChartJs ariaLabel={t('cd.religionByGender')} height={260} spec={spec()} />
+                </ChartCard>
+              )}
+            </Show>
+
+            {/* Gender, Age, Status & Geographic Origin */}
+            <BreakdownCard
+              title={t('rt.genderComposition')}
+              hint={t('rt.genderCompositionHint')}
+              items={genderSlices()}
+            />
+            <Show when={ageSpec()}>
+              {(spec) => (
+                <ChartCard
+                  title={t('cd.ageDistribution')}
+                  hint={
+                    demo()?.age.average != null && demo()?.age.median != null
+                      ? t('cd.ageDistributionHint', {
+                          avg: dec1(demo()!.age.average as number),
+                          median: dec1(demo()!.age.median as number),
+                        })
+                      : undefined
+                  }
+                >
+                  <ChartJs ariaLabel={t('cd.ageDistribution')} height={250} spec={spec()} />
+                </ChartCard>
+              )}
+            </Show>
             <RankCard title={t('rt.studentsPerStatus')} items={withOthers(props.statuses, 7, t('rt.others'))} />
-            <RankCard title={t('rt.genderComposition')} hint={t('rt.genderCompositionHint')} items={genderSlices()} />
+            <RankCard title={t('cd.ageClassification')} items={withOthers(ageClassSlices(), 7, t('rt.others'))} />
             <Show when={d().studentRegions.length > 0}>
               <ChartCard title={t('rt.studentGeoOrigin')} hint={t('rt.studentGeoOriginHint')} wide>
                 <ChartJs
@@ -447,7 +621,86 @@ export default function InstitutionDashboard(props: {
                 />
               </ChartCard>
             </Show>
-            <TrendCard title={t('cd.studentDistributionByReligion')} line={d().religionTrend} />
+            <RankCard title={t('cd.residenceProvince')} items={provinceSlices()} kind="bar" limit={12} />
+
+            {/* Person Reference Socioeconomic Attributes */}
+            <RankCard title={t('cd.priorEducation')} items={withOthers(educationSlices(), 7, t('rt.others'))} />
+            <RankCard title={t('cd.studentOccupation')} items={occupationSlices()} kind="bar" limit={12} />
+            <RankCard title={t('cd.studentProfession')} items={professionSlices()} kind="bar" limit={12} />
+            <RankCard title={t('cd.incomeBracket')} items={incomeSlices()} kind="bar" limit={10} />
+            <RankCard title={t('cd.identificationType')} items={withOthers(idTypeSlices(), 6, t('rt.others'))} />
+
+            {/* Social Protection, Inclusivity & Data Quality */}
+            <Show when={demo() && (demo()!.demographicSample.sampled > 0 || demo()!.fetchedStudents > 0)}>
+              <ChartCard title={t('cd.specialFlagsTitle')} wide={!completenessSpec()}>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div class="rounded-xs border border-card-divider bg-surface/50 p-3">
+                    <p class="text-[11px] font-medium uppercase text-muted-foreground-1">{t('cd.flagKipKps')}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">{intFmt(demo()!.flags.kipKps)}</p>
+                    <p class="text-xs text-muted-foreground-1">
+                      {pctOf(demo()!.flags.kipKps, demo()!.demographicSample.sampled)}%
+                    </p>
+                  </div>
+                  <div class="rounded-xs border border-card-divider bg-surface/50 p-3">
+                    <p class="text-[11px] font-medium uppercase text-muted-foreground-1">{t('cd.flagSpecialNeed')}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">{intFmt(demo()!.flags.specialNeed)}</p>
+                    <p class="text-xs text-muted-foreground-1">
+                      {pctOf(demo()!.flags.specialNeed, demo()!.demographicSample.sampled)}%
+                    </p>
+                  </div>
+                  <div class="rounded-xs border border-card-divider bg-surface/50 p-3">
+                    <p class="text-[11px] font-medium uppercase text-muted-foreground-1">{t('cd.flagDeceased')}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">{intFmt(demo()!.flags.deceased)}</p>
+                    <p class="text-xs text-muted-foreground-1">
+                      {pctOf(demo()!.flags.deceased, demo()!.demographicSample.sampled)}%
+                    </p>
+                  </div>
+                  <div class="rounded-xs border border-card-divider bg-surface/50 p-3">
+                    <p class="text-[11px] font-medium uppercase text-muted-foreground-1">{t('cd.flagFeederSynced')}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      {pctOf(demo()!.feederSyncedStudents, demo()!.fetchedStudents)}%
+                    </p>
+                    <p class="text-xs text-muted-foreground-1">
+                      {t('cd.ofCount', { count: intFmt(demo()!.feederSyncedStudents), total: intFmt(demo()!.fetchedStudents) })}
+                    </p>
+                  </div>
+                  <div class="rounded-xs border border-card-divider bg-surface/50 p-3">
+                    <p class="text-[11px] font-medium uppercase text-muted-foreground-1">{t('cd.flagNisn')}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {pctOf(demo()!.nisnStudents, demo()!.fetchedStudents)}%
+                    </p>
+                    <p class="text-xs text-muted-foreground-1">
+                      {t('cd.ofCount', { count: intFmt(demo()!.nisnStudents), total: intFmt(demo()!.fetchedStudents) })}
+                    </p>
+                  </div>
+                  <div class="rounded-xs border border-card-divider bg-surface/50 p-3">
+                    <p class="text-[11px] font-medium uppercase text-muted-foreground-1">{t('cd.flagRegistered')}</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {pctOf(demo()!.registeredStudents, demo()!.fetchedStudents)}%
+                    </p>
+                    <p class="text-xs text-muted-foreground-1">
+                      {t('cd.ofCount', { count: intFmt(demo()!.registeredStudents), total: intFmt(demo()!.fetchedStudents) })}
+                    </p>
+                  </div>
+                </div>
+              </ChartCard>
+            </Show>
+
+            <Show when={completenessSpec()}>
+              {(spec) => (
+                <ChartCard
+                  title={t('cd.demographicCompleteness')}
+                  hint={t('cd.demographicCompletenessHint', { pct: dec1(demo()!.completeness.overallPct) })}
+                >
+                  <ChartJs
+                    ariaLabel={t('cd.demographicCompleteness')}
+                    height={Math.min(340, Math.max(220, 60 + spec().labels.length * 28))}
+                    spec={spec()}
+                  />
+                </ChartCard>
+              )}
+            </Show>
+
             <RankCard title={t('cd.courseCategoryDistribution')} items={withOthers(d().courseCategories, 7, t('rt.others'))} />
           </div>
         </section>

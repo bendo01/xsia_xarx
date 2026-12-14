@@ -1,8 +1,10 @@
-import { Show } from 'solid-js';
+import { For, Show, createMemo } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 
-import { formatNumber } from '../../i18n';
+import { formatNumber, t } from '../../i18n';
+import { withOthers, withShare } from '../../lib/analytics';
 import { seriesSpec, slicesSpec } from '../../lib/chart-specs';
+import { colorOf } from '../../lib/chartjs';
 import type { LineData, Slice } from '../../lib/unit-dashboard';
 import ChartJs from './ChartJs';
 
@@ -57,6 +59,75 @@ export function RankCard(props: { title: string; hint?: string; items: Slice[]; 
             format: (n) => formatNumber(n, { maximumFractionDigits: props.decimals ?? 0, minimumFractionDigits: props.decimals ?? 0 }),
           })}
         />
+      </ChartCard>
+    </Show>
+  );
+}
+
+const intFmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
+const dec1 = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Doughnut chart paired with an exact count + percentage share breakdown table. */
+export function BreakdownCard(props: {
+  title: string;
+  hint?: string;
+  items: Slice[];
+  wide?: boolean;
+  limit?: number;
+}) {
+  const displaySlices = createMemo(() => withOthers(props.items, props.limit ?? 7, t('cd.others')));
+  const rows = createMemo(() => withShare(props.items));
+  const maxVal = createMemo(() => Math.max(1, ...props.items.map((i) => i.value)));
+
+  return (
+    <Show when={props.items.length > 0}>
+      <ChartCard title={props.title} hint={props.hint} wide={props.wide}>
+        <div class="grid grid-cols-1 items-center gap-5 md:grid-cols-2">
+          <ChartJs
+            ariaLabel={props.title}
+            height={230}
+            spec={slicesSpec(displaySlices(), 'doughnut', { label: props.title, format: intFmt })}
+          />
+          <div class="max-h-60 overflow-y-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="border-b border-card-divider text-muted-foreground-1">
+                  <th class="pb-1.5 text-start font-medium">{t('cd.colCategory')}</th>
+                  <th class="pb-1.5 text-end font-medium">{t('cd.colCount')}</th>
+                  <th class="pb-1.5 text-end font-medium">{t('cd.colShare')}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-card-divider">
+                <For each={rows()}>
+                  {(row, idx) => (
+                    <tr>
+                      <td class="py-1.5 pe-2">
+                        <div class="flex items-center gap-2">
+                          <span
+                            class="inline-block size-2 shrink-0 rounded-full"
+                            style={{ background: colorOf(idx()) }}
+                          />
+                          <span class="truncate font-medium text-foreground" title={row.name}>{row.name}</span>
+                        </div>
+                        <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-surface">
+                          <div
+                            class="h-full rounded-full"
+                            style={{
+                              width: `${Math.min(100, Math.round((row.value / maxVal()) * 100))}%`,
+                              background: colorOf(idx()),
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td class="py-1.5 text-end font-semibold tabular-nums text-foreground">{intFmt(row.value)}</td>
+                      <td class="py-1.5 ps-2 text-end tabular-nums text-muted-foreground-1">{dec1(row.pct)}%</td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </ChartCard>
     </Show>
   );

@@ -1511,7 +1511,7 @@ export const rtEn: Record<string, string> = {
     sectionFaculties: "Faculty & Education Level Roll-Up",
     sectionFacultiesDesc: "Aggregated student share and weighted GPA across faculties (parent units) and education levels.",
     sectionDemographics: "Student Demographics & Curriculum Mix",
-    sectionDemographicsDesc: "Institution-wide status breakdown, gender share, geographic origin, religion trend, and course categories.",
+    sectionDemographicsDesc: "Institution-wide breakdown of student status, marital status, religion, gender, age structure, geographic origin, education, occupation, profession, income, and data quality.",
     sectionLecturers: "Lecturers & Academic Resources",
     sectionLecturersDesc: "Homebase lecturer distribution by study program, academic group, functional rank, and unit resources.",
     enrollmentVsGpa: "Enrollment vs Average GPA",

@@ -11,6 +11,7 @@ import {
   loadInstitutionClassCodeDetail,
   loadInstitutionCourseDetail,
   loadInstitutionCurriculumDetail,
+  loadInstitutionDemographics,
   loadInstitutionProgram,
   loadInstitutionCandidates,
   loadInstitutionEmployees,
@@ -144,6 +145,12 @@ export const getInstitutionAnalytics = query(async (rawId: string) => {
   const auth = await requireAuth();
   return loadInstitutionAnalytics(resolveMyInstitution(auth, rawId), auth.activeRoleId ?? '');
 }, 'institution-analytics');
+
+export const getInstitutionDemographics = query(async (rawId: string) => {
+  'use server';
+  const auth = await requireAuth();
+  return loadInstitutionDemographics(resolveMyInstitution(auth, rawId), auth.activeRoleId ?? '');
+}, 'institution-demographics');
 
 /** The inline detail of one study program ('' = the first one). */
 export const getInstitutionProgram = query(async (rawId: string, unitId: string) => {

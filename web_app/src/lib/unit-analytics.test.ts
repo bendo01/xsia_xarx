@@ -169,6 +169,7 @@ describe('summarizeIndividualDemographics', () => {
           age_classification: { name: 'Dewasa Muda' },
           education: { name: 'SMA / Sederajat' },
           occupation: { name: 'Pelajar / Mahasiswa' },
+          profession: { name: 'Pelajar' },
           income: { name: 'Rp 2.000.000 - Rp 4.999.999' },
           identification_type: { name: 'KTP' },
           residences: [{ province_name: 'Jawa Barat' }],
@@ -189,6 +190,7 @@ describe('summarizeIndividualDemographics', () => {
           age_classification: { name: 'Dewasa' },
           education: { name: 'SMA / Sederajat' },
           occupation: { name: 'Karyawan Swasta' },
+          profession: { name: 'Teknisi' },
           income: { name: 'Rp 5.000.000 - Rp 20.000.000' },
           identification_type: { name: 'KTP' },
           residences: [{ province: { name: 'DKI Jakarta' } }],
@@ -260,6 +262,11 @@ describe('summarizeIndividualDemographics', () => {
     expect(demo.residenceProvince).toEqual([
       { name: 'Jawa Barat', value: 2 },
       { name: 'DKI Jakarta', value: 1 },
+    ]);
+    expect(demo.profession).toEqual([
+      { name: 'Pelajar', value: 1 },
+      { name: 'Teknisi', value: 1 },
+      { name: '__unknown__', value: 1 },
     ]);
     // Completeness: 5 fields at 100%, 3 fields (occupation, income, identificationType) at 66.7%
     expect(demo.completeness.items).toHaveLength(8);

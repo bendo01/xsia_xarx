@@ -8,6 +8,12 @@ import { loadScheduleNames } from './crud';
 import { isUuid } from '../lib/validation';
 import { SORTS, loadUnitDashboard, teachUnit, type StudentFilter } from './unit';
 import { withData, meanLine, sumLines, sumSlices, totalsPerCategory, trimTrailingEmpty } from '../lib/analytics';
+import {
+  pickStratifiedSample,
+  summarizeIndividualDemographics,
+  summarizeUnitStudents,
+  type IndividualDemographicsSummary,
+} from '../lib/unit-analytics';
 import { lineFromOption, rowsFromDataset, slicesFromOption } from '../lib/unit-dashboard';
 
 type Raw = Record<string, any>;
@@ -516,6 +522,95 @@ export async function loadInstitutionAnalytics(institutionId: string, scope: str
     courseCategories: sumSlices(ok.map((r) => slicesFromOption(r.d.course_category_distribution))),
     programs: perProgram.sort((a, b) => b.students - a.students || a.name.localeCompare(b.name)),
   };
+}
+
+export interface InstitutionDemographics extends IndividualDemographicsSummary {
+  totalStudents: number;
+  fetchedStudents: number;
+  feederSyncedStudents: number;
+  registeredStudents: number;
+  nisnStudents: number;
+}
+
+const DEMO_TTL_MS = 5 * 60_000;
+const demoCache = new Map<string, { at: number; data: InstitutionDemographics }>();
+
+/** Forget cached institution student demographics (tests). */
+export function resetInstitutionDemographicsCache() {
+  demoCache.clear();
+}
+
+const emptyStudentPage = () => ({ data: [] as Raw[], pagination: { page: 1, per_page: 200, total_page: 1, total_data: 0 } });
+
+/**
+ * Institution-wide student person-reference demographics (marital status, religion, gender, age,
+ * age classification, education, occupation, profession, income, ID type, residence province,
+ * inclusivity flags, and profile completeness). Full census up to 160 unique students; otherwise a
+ * deterministic stratified sample across study programs and cohorts.
+ */
+export async function loadInstitutionDemographics(institutionId: string, scope: string): Promise<InstitutionDemographics> {
+  const key = `${scope}:${institutionId}`;
+  const hit = demoCache.get(key);
+  if (hit && Date.now() - hit.at < DEMO_TTL_MS) return hit.data;
+
+  const firstPage = await apiPaginated<Raw>('academic/student/master/students', {
+    page: 1,
+    per_page: 200,
+    institution_id: institutionId,
+  }).catch(emptyStudentPage);
+
+  const pageCount = Math.min(firstPage.pagination.total_page, 6);
+  const morePages =
+    pageCount > 1
+      ? await Promise.all(
+          Array.from({ length: pageCount - 1 }, (_, i) =>
+            apiPaginated<Raw>('academic/student/master/students', {
+              page: i + 2,
+              per_page: 200,
+              institution_id: institutionId,
+            })
+              .then((r) => r.data)
+              .catch(() => [] as Raw[]),
+          ),
+        )
+      : ([] as Raw[][]);
+
+  const students = [...firstPage.data, ...morePages.flat()];
+  const uniquePeople: { individualId: string; cohort: string; stratum: string }[] = [];
+  const seen = new Set<string>();
+  for (const s of students) {
+    const id = String(s.individual_id ?? '');
+    if (!id || !isUuid(id) || seen.has(id)) continue;
+    seen.add(id);
+    const cohort = String(s.academic_year_name ?? s.academic_year?.name ?? '');
+    const unitId = String(s.unit_id ?? '');
+    uniquePeople.push({ individualId: id, cohort, stratum: `${unitId}:${cohort}` });
+  }
+
+  const targetPeople =
+    uniquePeople.length <= 160 ? uniquePeople : pickStratifiedSample(uniquePeople, 150, (p) => p.stratum);
+
+  const fetched = await inBatches(targetPeople, 12, async (item) => {
+    const raw = await apiFetch<Raw>(`person/master/individual/${encodeURIComponent(item.individualId)}`).catch(() => null);
+    const detail = (raw?.data ?? raw) as Raw | null;
+    return detail && typeof detail === 'object' ? { detail, cohort: item.cohort } : null;
+  });
+  const individualRecords = fetched.filter((r): r is { detail: Raw; cohort: string } => r !== null);
+
+  const studentSummary = summarizeUnitStudents(students, firstPage.pagination.total_data);
+  const demographicSummary = summarizeIndividualDemographics(individualRecords, studentSummary.totalStudents);
+  const data: InstitutionDemographics = {
+    totalStudents: studentSummary.totalStudents,
+    fetchedStudents: studentSummary.fetchedStudents,
+    feederSyncedStudents: studentSummary.feederSyncedStudents,
+    registeredStudents: studentSummary.registeredStudents,
+    nisnStudents: studentSummary.nisnStudents,
+    ...demographicSummary,
+  };
+
+  demoCache.set(key, { at: Date.now(), data });
+  if (demoCache.size > 100) demoCache.delete(demoCache.keys().next().value as string);
+  return data;
 }
 
 /** Runs `fn` over `items` a few at a time so a big institution doesn't fire hundreds of requests at once. */

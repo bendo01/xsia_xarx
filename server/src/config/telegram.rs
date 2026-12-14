@@ -12,7 +12,31 @@ pub struct TelegramConfig {
     pub bot_token: String,
 }
 
+fn parse_enabled_flag(val: &str) -> bool {
+    !matches!(
+        val.trim().to_ascii_lowercase().as_str(),
+        "false" | "0" | "no" | "off"
+    )
+}
+
+fn is_enabled_from_values(teloxide: Option<&str>, telegram: Option<&str>) -> bool {
+    teloxide
+        .or(telegram)
+        .map(parse_enabled_flag)
+        .unwrap_or(true)
+}
+
 impl TelegramConfig {
+    /// Returns `false` when `TELOXIDE_ENABLED` (or `TELEGRAM_BOT_ENABLED`) is explicitly
+    /// set to a falsy value (`false`, `0`, `no`, `off`). Defaults to `true` when unset.
+    pub fn is_enabled_in_env() -> bool {
+        dotenv::dotenv().ok();
+
+        let teloxide = env::var("TELOXIDE_ENABLED").ok();
+        let telegram = env::var("TELEGRAM_BOT_ENABLED").ok();
+        is_enabled_from_values(teloxide.as_deref(), telegram.as_deref())
+    }
+
     pub fn from_env() -> Self {
         dotenv::dotenv().ok();
 
@@ -73,5 +97,32 @@ impl TelegramConfig {
             tracing::error!("Failed to load Telegram bot settings from the database: {e}");
             Self::from_env()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enabled_defaults_to_true_when_unset() {
+        assert!(is_enabled_from_values(None, None));
+    }
+
+    #[test]
+    fn falsy_values_disable_bot() {
+        for v in ["false", "FALSE", " false ", "0", "no", "NO", "off", "Off"] {
+            assert!(!is_enabled_from_values(Some(v), None), "expected false for {v:?}");
+            assert!(!is_enabled_from_values(None, Some(v)), "expected false for fallback {v:?}");
+        }
+    }
+
+    #[test]
+    fn truthy_values_keep_bot_enabled_and_primary_wins() {
+        for v in ["true", "TRUE", "1", "yes", "on", ""] {
+            assert!(is_enabled_from_values(Some(v), None), "expected true for {v:?}");
+        }
+        assert!(!is_enabled_from_values(Some("false"), Some("true")));
+        assert!(is_enabled_from_values(Some("true"), Some("false")));
     }
 }

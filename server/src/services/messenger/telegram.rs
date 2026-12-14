@@ -1529,9 +1529,19 @@ async fn handle_message(bot: Bot, msg: Message, ctx: Arc<BotContext>) -> Handler
 }
 
 /// Loads the Telegram bot configuration from `preference.telegram_bots` (falling back to
-/// `TELOXIDE_TOKEN` / `TELEGRAM_BOT_TOKEN`) and, if configured, spawns the teloxide
+/// `TELOXIDE_TOKEN` / `TELEGRAM_BOT_TOKEN`) and, if enabled and configured, spawns the teloxide
 /// long-polling dispatcher in a background Tokio task.
+///
+/// Set `TELOXIDE_ENABLED=false` (or `TELEGRAM_BOT_ENABLED=false`) in `.env` to disable
+/// bot polling in development and avoid `TerminatedByOtherGetUpdates` conflicts with production.
 pub async fn start_telegram_bot(db: DatabaseConnection, queue: Option<PGMQueueExt>) {
+    if !TelegramConfig::is_enabled_in_env() {
+        println!(
+            "Telegram bot disabled via TELOXIDE_ENABLED; skipping bot startup"
+        );
+        return;
+    }
+
     let config = TelegramConfig::load_or_env(&db).await;
     if !config.is_configured() {
         println!(

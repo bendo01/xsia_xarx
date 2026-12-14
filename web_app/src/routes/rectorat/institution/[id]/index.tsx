@@ -1,14 +1,19 @@
 import { Title } from '@solidjs/meta';
 import type { RouteDefinition } from '@solidjs/router';
 import { useParams, useSearchParams } from '@solidjs/router';
-import { Errored, For, Show, createMemo, isPending } from 'solid-js';
+import { Errored, For, Loading, Show, createMemo, isPending } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 
 import InstitutionDashboard from '../../../../components/rectorat/InstitutionDashboard';
 import PageHeader from '../../../../components/student/PageHeader';
 import UnitAnalytics from '../../../../components/unit/UnitAnalytics';
 import { t } from '../../../../i18n';
-import { getInstitutionAnalytics, getInstitutionProgram, getInstitutionSummary } from '../../../../lib/institution-data';
+import {
+  getInstitutionAnalytics,
+  getInstitutionDemographics,
+  getInstitutionProgram,
+  getInstitutionSummary,
+} from '../../../../lib/institution-data';
 
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
@@ -28,8 +33,34 @@ export const route = {
   preload: ({ params }) => {
     void getInstitutionAnalytics(params.id as string);
     void getInstitutionSummary(params.id as string);
+    void getInstitutionDemographics(params.id as string);
   },
 } satisfies RouteDefinition;
+
+function InstitutionDashboardWithDemographics(props: {
+  institutionId: string;
+  data: Awaited<ReturnType<typeof getInstitutionAnalytics>>;
+  statuses: { name: string; value: number }[];
+  summary: Awaited<ReturnType<typeof getInstitutionSummary>>;
+  query: string;
+  selectedId: string;
+  children?: any;
+}) {
+  const demographics = createMemo(() => getInstitutionDemographics(props.institutionId));
+  return (
+    <InstitutionDashboard
+      institutionId={props.institutionId}
+      data={props.data}
+      statuses={props.statuses}
+      summary={props.summary}
+      demographics={demographics()}
+      query={props.query}
+      selectedId={props.selectedId}
+    >
+      {props.children}
+    </InstitutionDashboard>
+  );
+}
 
 /** Rectorat home: the institution-wide executive dashboard over all of its study programs. */
 export default function InstitutionHome() {
@@ -71,18 +102,53 @@ export default function InstitutionHome() {
             </nav>
           }
         />
-        <InstitutionDashboard
-          institutionId={params.id as string}
-          data={data()}
-          statuses={summary().studentsByStatus}
-          summary={summary()}
-          query={one(q().q)}
-          selectedId={selectedId()}
+        <Errored
+          fallback={() => (
+            <InstitutionDashboard
+              institutionId={params.id as string}
+              data={data()}
+              statuses={summary().studentsByStatus}
+              summary={summary()}
+              query={one(q().q)}
+              selectedId={selectedId()}
+            >
+              <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
+                <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
+              </Errored>
+            </InstitutionDashboard>
+          )}
         >
-          <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
-            <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
-          </Errored>
-        </InstitutionDashboard>
+          <Loading
+            fallback={
+              <InstitutionDashboard
+                institutionId={params.id as string}
+                data={data()}
+                statuses={summary().studentsByStatus}
+                summary={summary()}
+                demographicsLoading
+                query={one(q().q)}
+                selectedId={selectedId()}
+              >
+                <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
+                  <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
+                </Errored>
+              </InstitutionDashboard>
+            }
+          >
+            <InstitutionDashboardWithDemographics
+              institutionId={params.id as string}
+              data={data()}
+              statuses={summary().studentsByStatus}
+              summary={summary()}
+              query={one(q().q)}
+              selectedId={selectedId()}
+            >
+              <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
+                <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
+              </Errored>
+            </InstitutionDashboardWithDemographics>
+          </Loading>
+        </Errored>
       </div>
     </Errored>
   );

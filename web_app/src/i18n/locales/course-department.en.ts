@@ -724,6 +724,7 @@ export const cdEn: Record<string, string> = {
     residenceProvince: 'Province of Residence',
     priorEducation: 'Prior Education Background',
     studentOccupation: 'Student Occupation',
+    studentProfession: 'Student Profession',
     incomeBracket: 'Income Bracket',
     identificationType: 'Identification Document Type',
     specialFlagsTitle: 'Social Protection, Inclusivity & Data Coverage',
