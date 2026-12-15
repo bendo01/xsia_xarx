@@ -94,8 +94,12 @@ describe('enrichRoles', () => {
   const routes: Record<string, unknown> = {
     '/academic/student/master/students/s1': { data: { code: 'A1', unit_id: 'u1' } },
     '/institution/master/staffes/st1': { unit_id: 'u2' },
+    '/academic/lecturer/master/lecturers/l1': { data: { institution_id: 'i3', institution: { id: 'i3', name: 'Universitas Gamma' } } },
+    '/academic/candidate/master/candidates/c1': { institution_id: 'i4' },
     '/institution/master/units/u1': { data: { institution_id: 'i1' } },
-    '/institution/master/units/u2': { data: { institution: { id: 'i2' } } },
+    '/institution/master/units/u2': { data: { institution: { id: 'i2', name: 'Institut Beta' } } },
+    '/institution/master/institutions/i1': { data: { id: 'i1', name: 'Institut Alfa' } },
+    '/institution/master/institutions/i4': { id: 'i4', name: 'Politeknik Delta' },
   };
   const stub = () =>
     vi.stubGlobal(
@@ -106,19 +110,23 @@ describe('enrichRoles', () => {
       }),
     );
 
-  it('adds student code, unit and institution; staff unit and institution', async () => {
+  it('adds student code, unit and institution name; staff, lecturer, and candidate institution names', async () => {
     stub();
     const out = await enrichRoles(
       [
         { id: 'a', name: 'Mahasiswa', roleable_id: 's1', roleable_type: 'Student' },
         { id: 'b', name: 'Kepala Program Studi', roleable_id: 'st1', roleable_type: 'Staff' },
+        { id: 'd', name: 'Dosen', roleable_id: 'l1', roleable_type: 'Lecturer' },
+        { id: 'e', name: 'Calon Mahasiswa', roleable_id: 'c1', roleable_type: 'Candidate' },
         { id: 'c', name: 'Administrator' },
       ],
       'tok',
     );
-    expect(out[0]).toMatchObject({ code: 'A1', unit_id: 'u1', institution_id: 'i1' });
-    expect(out[1]).toMatchObject({ unit_id: 'u2', institution_id: 'i2' });
-    expect(out[2]).toEqual({ id: 'c', name: 'Administrator' });
+    expect(out[0]).toMatchObject({ code: 'A1', unit_id: 'u1', institution_id: 'i1', institution_name: 'Institut Alfa' });
+    expect(out[1]).toMatchObject({ unit_id: 'u2', institution_id: 'i2', institution_name: 'Institut Beta' });
+    expect(out[2]).toMatchObject({ institution_id: 'i3', institution_name: 'Universitas Gamma' });
+    expect(out[3]).toMatchObject({ institution_id: 'i4', institution_name: 'Politeknik Delta' });
+    expect(out[4]).toEqual({ id: 'c', name: 'Administrator' });
   });
 
   it('never blocks sign-in when lookups fail', async () => {

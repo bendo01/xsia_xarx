@@ -21,6 +21,8 @@ interface BackendRole {
   position_type_id?: string | null;
   roleable_id?: string | null;
   roleable_type?: string | null;
+  institution_id?: string | null;
+  institution_name?: string | null;
 }
 
 interface BackendUser {
@@ -64,6 +66,8 @@ export function slimRoles(roles: BackendRole[] | null | undefined): UserRoleItem
     ...(r.position_type_id ? { position_type_id: r.position_type_id } : {}),
     ...(r.roleable_id ? { roleable_id: r.roleable_id } : {}),
     ...(r.roleable_type ? { roleable_type: r.roleable_type } : {}),
+    ...(r.institution_id ? { institution_id: r.institution_id } : {}),
+    ...(r.institution_name ? { institution_name: r.institution_name } : {}),
   }));
 }
 
@@ -73,17 +77,28 @@ const isStaffRole = (r: UserRoleItem) =>
   ['rectorat', 'course_department'].includes(normalizeRoleName(r.name, r) as string) ||
   isStaffProgramStudi(r) ||
   !!r.roleable_type?.includes('Staff');
+const isLecturerRole = (r: UserRoleItem) =>
+  normalizeRoleName(r.name, r) === 'lecturer' || !!r.roleable_type?.includes('Lecturer');
+const isCandidateRole = (r: UserRoleItem) =>
+  normalizeRoleName(r.name, r) === 'candidate' || !!r.roleable_type?.includes('Candidate');
+
+interface InstitutionRef {
+  id?: string | null;
+  name?: string | null;
+}
 
 interface UnitRecord {
   institution_id?: string | null;
-  institution?: { id?: string | null } | null;
+  institution?: InstitutionRef | null;
 }
 
 /**
  * The API's role rows carry only a polymorphic `roleable_id`; the dashboard
  * needs the unit / institution behind it (students -> student -> unit,
- * staff -> staff -> unit), as client/authStore's enrichment did. Best effort:
- * a failed lookup leaves the role as is rather than blocking sign-in.
+ * staff -> staff -> unit, lecturers -> lecturer, candidates -> candidate),
+ * including the institution name so identical positions at different
+ * institutions stay distinguishable in the role switcher. Best effort: a
+ * failed lookup leaves the role as is rather than blocking sign-in.
  */
 export async function enrichRoles(
   roles: UserRoleItem[],
@@ -98,22 +113,50 @@ export async function enrichRoles(
     }
   };
 
+  const instNameCache = new Map<string, Promise<string | null>>();
+  const resolveInstitutionName = (instId: string) => {
+    let hit = instNameCache.get(instId);
+    if (!hit) {
+      hit = get<InstitutionRef>(`institution/master/institutions/${encodeURIComponent(instId)}`).then(
+        (inst) => (inst?.name ? String(inst.name).trim() || null : null),
+      );
+      instNameCache.set(instId, hit);
+    }
+    return hit;
+  };
+
   return Promise.all(
     roles.map(async (role) => {
-      if (!role.roleable_id) return role;
+      if (!role.roleable_id && !role.institution_id) return role;
       const out: UserRoleItem = { ...role };
-      let unitId: string | undefined;
-      if (isStudentRole(role)) {
-        const std = await get<{ code?: string; unit_id?: string }>(
-          `academic/student/master/students/${encodeURIComponent(role.roleable_id)}`,
-        );
-        if (std?.code) out.code = std.code;
-        unitId = std?.unit_id;
-      } else if (isStaffRole(role)) {
-        const staff = await get<{ unit_id?: string }>(
-          `institution/master/staffes/${encodeURIComponent(role.roleable_id)}`,
-        );
-        unitId = staff?.unit_id;
+      let unitId: string | undefined = out.unit_id;
+      if (role.roleable_id) {
+        if (isStudentRole(role)) {
+          const std = await get<{ code?: string; unit_id?: string }>(
+            `academic/student/master/students/${encodeURIComponent(role.roleable_id)}`,
+          );
+          if (std?.code) out.code = std.code;
+          unitId = std?.unit_id ?? unitId;
+        } else if (isStaffRole(role)) {
+          const staff = await get<{ unit_id?: string }>(
+            `institution/master/staffes/${encodeURIComponent(role.roleable_id)}`,
+          );
+          unitId = staff?.unit_id ?? unitId;
+        } else if (isLecturerRole(role)) {
+          const lec = await get<{ institution_id?: string | null; institution?: InstitutionRef | null }>(
+            `academic/lecturer/master/lecturers/${encodeURIComponent(role.roleable_id)}`,
+          );
+          const instId = lec?.institution_id ?? lec?.institution?.id;
+          if (instId) out.institution_id = instId;
+          if (lec?.institution?.name) out.institution_name = lec.institution.name.trim();
+        } else if (isCandidateRole(role)) {
+          const cand = await get<{ institution_id?: string | null; institution?: InstitutionRef | null }>(
+            `academic/candidate/master/candidates/${encodeURIComponent(role.roleable_id)}`,
+          );
+          const instId = cand?.institution_id ?? cand?.institution?.id;
+          if (instId) out.institution_id = instId;
+          if (cand?.institution?.name) out.institution_name = cand.institution.name.trim();
+        }
       }
       if (unitId) {
         out.unit_id = unitId;
@@ -122,6 +165,11 @@ export async function enrichRoles(
         );
         const inst = unit?.institution_id ?? unit?.institution?.id;
         if (inst) out.institution_id = inst;
+        if (unit?.institution?.name) out.institution_name = unit.institution.name.trim();
+      }
+      if (out.institution_id && !out.institution_name) {
+        const name = await resolveInstitutionName(out.institution_id);
+        if (name) out.institution_name = name;
       }
       return out;
     }),
@@ -252,7 +300,11 @@ export async function applyRoleSwitch(roleId: string): Promise<SessionData> {
   await apiFetch(`user/set_current_role/${encodeURIComponent(roleId)}`, {
     method: 'POST',
   });
-  return { ...session, activeRoleId: roleId };
+  let roles = session.roles ?? [];
+  if (session.token && roles.some((r) => (r.roleable_id || r.institution_id) && !r.institution_name)) {
+    roles = await enrichRoles(roles, session.token);
+  }
+  return { ...session, roles, activeRoleId: roleId };
 }
 
 export async function switchRole(roleId: string): Promise<AuthState> {

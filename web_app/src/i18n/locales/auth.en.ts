@@ -491,4 +491,5 @@ export const auEn: Record<string, string> = {
     nomorTeleponPemanduOpsional: 'Guide Phone Number (optional)',
     nomorTeleponPemanduDeskripsi: 'Reachable phone or WhatsApp number of your guide (if any).',
     nomorTeleponPemanduTidakValid: 'Invalid guide phone number',
+    prosesLoginBerjalan: 'Signing you in and preparing your session, please wait...',
 };

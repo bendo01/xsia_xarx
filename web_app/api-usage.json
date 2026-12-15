@@ -2519,21 +2519,21 @@
           "method": "POST",
           "path": "academic/candidate/admission/register",
           "sources": [
-            "server/auth.ts:214"
+            "server/auth.ts:262"
           ]
         },
         {
           "method": "POST",
           "path": "login",
           "sources": [
-            "server/auth.ts:191"
+            "server/auth.ts:239"
           ]
         },
         {
           "method": "POST",
           "path": "user/set_current_role/{}",
           "sources": [
-            "server/auth.ts:252"
+            "server/auth.ts:300"
           ]
         }
       ],

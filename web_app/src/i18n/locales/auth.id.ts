@@ -491,4 +491,5 @@ export const auId: Record<string, string> = {
     nomorTeleponPemanduOpsional: 'Nomor Telepon Pemandu (opsional)',
     nomorTeleponPemanduDeskripsi: 'Nomor telepon atau WhatsApp pemandu yang dapat dihubungi (jika ada).',
     nomorTeleponPemanduTidakValid: 'Nomor telepon pemandu tidak valid',
+    prosesLoginBerjalan: 'Sedang memproses login dan menyiapkan sesi Anda, mohon tunggu...',
 };

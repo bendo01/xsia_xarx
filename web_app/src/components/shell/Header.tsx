@@ -17,6 +17,16 @@ export const roleLabel = (role: UserRoleItem | null | undefined, fallbackKey = '
   return role?.code ? `${base} (${role.code})` : base;
 };
 
+export const hasDuplicateRoleLabel = (roles: UserRoleItem[], target: UserRoleItem | null | undefined) => {
+  if (!target) return false;
+  const label = roleLabel(target);
+  let count = 0;
+  for (const r of roles) {
+    if (roleLabel(r) === label && ++count > 1) return true;
+  }
+  return false;
+};
+
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
@@ -28,6 +38,19 @@ export default function Header(props: {
   onOpenSearch: () => void;
 }) {
   const active = () => props.roles.find((r) => r.id === props.activeRoleId) ?? null;
+  const activeButtonLabel = () => {
+    const r = active();
+    const label = roleLabel(r);
+    if (r?.institution_name && hasDuplicateRoleLabel(props.roles, r)) {
+      return `${label} · ${r.institution_name}`;
+    }
+    return label;
+  };
+  const activeTitle = () => {
+    const r = active();
+    const label = roleLabel(r);
+    return r?.institution_name ? `${label} — ${r.institution_name}` : label;
+  };
 
   return (
     <header class="sticky top-0 z-50 flex w-full flex-wrap border-b border-navbar-line bg-navbar py-2.5">
@@ -62,12 +85,13 @@ export default function Header(props: {
                 aria-haspopup="menu"
                 aria-expanded="false"
                 aria-label={t('nav.switchRole')}
+                title={activeTitle()}
               >
                 <Icon name="users" class="size-4 shrink-0 sm:hidden" />
-                <span class="hidden max-w-40 truncate sm:inline">{roleLabel(active())}</span>
+                <span class="hidden max-w-56 truncate sm:inline">{activeButtonLabel()}</span>
                 <ChevronDown class="hidden size-4 hs-dropdown-open:rotate-180 sm:block" />
               </button>
-              <div class="hs-dropdown-menu z-70 mt-2 hidden min-w-60 max-w-[calc(100vw-1.5rem)] rounded-xs border border-dropdown-line bg-dropdown opacity-0 shadow-md transition-[opacity,margin] duration hs-dropdown-open:opacity-100" role="menu" aria-orientation="vertical">
+              <div class="hs-dropdown-menu z-70 mt-2 hidden min-w-64 max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xs border border-dropdown-line bg-dropdown opacity-0 shadow-md transition-[opacity,margin] duration hs-dropdown-open:opacity-100" role="menu" aria-orientation="vertical">
                 <div class="space-y-0.5 p-1">
                   <p class="block px-3 pb-1 pt-2 text-xs font-medium uppercase text-muted-foreground-1">{t('nav.rolesAvailable', { count: props.roles.length })}</p>
                   <For each={props.roles}>
@@ -78,11 +102,18 @@ export default function Header(props: {
                           role="menuitem"
                           aria-current={role.id === props.activeRoleId ? 'true' : undefined}
                           class={[
-                            'flex w-full items-center gap-x-3.5 rounded-xs px-3 py-2 text-start text-sm text-dropdown-item-foreground hover:bg-dropdown-item-hover focus:bg-dropdown-item-focus focus:outline-hidden',
+                            'flex w-full flex-col items-start gap-0.5 rounded-xs px-3 py-2 text-start text-sm text-dropdown-item-foreground hover:bg-dropdown-item-hover focus:bg-dropdown-item-focus focus:outline-hidden',
                             { 'bg-dropdown-item-active font-medium': role.id === props.activeRoleId },
                           ]}
                         >
-                          {roleLabel(role)}
+                          <span class="w-full truncate">{roleLabel(role)}</span>
+                          <Show when={role.institution_name}>
+                            {(inst) => (
+                              <span class="w-full truncate text-xs font-normal text-muted-foreground-1" title={inst()}>
+                                {inst()}
+                              </span>
+                            )}
+                          </Show>
                         </button>
                       </form>
                     )}
@@ -109,6 +140,13 @@ export default function Header(props: {
                 <p class="truncate text-xs text-muted-foreground-1">{props.user?.email}</p>
                 <Show when={active()}>
                   <p class="mt-1 truncate text-xs text-muted-foreground-1">{roleLabel(active())}</p>
+                  <Show when={active()?.institution_name}>
+                    {(inst) => (
+                      <p class="truncate text-xs text-muted-foreground-1" title={inst()}>
+                        {inst()}
+                      </p>
+                    )}
+                  </Show>
                 </Show>
               </div>
               <div class="p-1">
