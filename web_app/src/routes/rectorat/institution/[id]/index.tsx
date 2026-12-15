@@ -22,7 +22,6 @@ const NAV_LINKS = [
   { href: '#overview', label: 'rt.navOverview' },
   { href: '#trends', label: 'rt.navTrends' },
   { href: '#programs', label: 'rt.navPrograms' },
-  { href: '#faculties', label: 'rt.navFaculties' },
   { href: '#demographics', label: 'rt.navDemographics' },
   { href: '#lecturers', label: 'rt.navLecturers' },
   { href: '#directory', label: 'rt.navDirectory' },

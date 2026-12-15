@@ -812,6 +812,240 @@ pub async fn load_unit_with_relations(
     })
 }
 
+/// Batch-loads the default relations (`unit_type`, `institution`, `education`, `parent`,
+/// `staffes`) for a page of units in 5 bounded queries instead of 5 × N sequential queries.
+async fn load_units_with_default_relations(
+    items: &[entity_mod::Model],
+    db: &DatabaseConnection,
+) -> Result<Vec<UnitResponse>, StatusError> {
+    use std::collections::{HashMap, HashSet};
+
+    if items.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let unit_ids: Vec<Uuid> = items.iter().map(|u| u.id).collect();
+    let unit_type_ids: Vec<Uuid> = items
+        .iter()
+        .map(|u| u.unit_type_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let institution_ids: Vec<Uuid> = items
+        .iter()
+        .map(|u| u.institution_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let education_ids: Vec<Uuid> = items
+        .iter()
+        .map(|u| u.education_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let parent_ids: Vec<Uuid> = items
+        .iter()
+        .filter_map(|u| u.parent_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+
+    let unit_types_map: HashMap<Uuid, crate::dtos::common::reference::ReferenceResponse> =
+        crate::models::institution::reference::unit_types::Entity::find()
+            .filter(crate::models::institution::reference::unit_types::Column::Id.is_in(unit_type_ids))
+            .filter(crate::models::institution::reference::unit_types::Column::DeletedAt.is_null())
+            .all(db)
+            .await
+            .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+            .into_iter()
+            .map(|m| {
+                (
+                    m.id,
+                    crate::dtos::common::reference::ReferenceResponse {
+                        id: m.id,
+                        code: m.code,
+                        alphabet_code: m.alphabet_code,
+                        name: m.name,
+                        created_at: m.created_at.unwrap_or_default(),
+                        updated_at: m.updated_at.unwrap_or_default(),
+                        deleted_at: m.deleted_at.map(|dt| dt.naive_utc()),
+                        sync_at: m.sync_at,
+                        created_by: m.created_by,
+                        updated_by: m.updated_by,
+                    },
+                )
+            })
+            .collect();
+
+    let institutions_map: HashMap<Uuid, crate::dtos::institution::master::institutions::InstitutionResponse> =
+        crate::models::institution::master::institutions::Entity::find()
+            .filter(crate::models::institution::master::institutions::Column::Id.is_in(institution_ids))
+            .filter(crate::models::institution::master::institutions::Column::DeletedAt.is_null())
+            .all(db)
+            .await
+            .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+            .into_iter()
+            .map(|m| {
+                (
+                    m.id,
+                    crate::dtos::institution::master::institutions::InstitutionResponse {
+                        id: m.id,
+                        code: m.code,
+                        name: m.name,
+                        alphabet_code: m.alphabet_code,
+                        is_active: m.is_active,
+                        variety_id: m.variety_id,
+                        category_id: m.category_id,
+                        country_id: m.country_id,
+                        parent_id: m.parent_id,
+                        feeder_id: m.feeder_id,
+                        academic_year_id: m.academic_year_id,
+                        created_at: m.created_at,
+                        updated_at: m.updated_at,
+                        deleted_at: m.deleted_at,
+                        sync_at: m.sync_at,
+                        created_by: m.created_by,
+                        updated_by: m.updated_by,
+                    },
+                )
+            })
+            .collect();
+
+    let educations_map: HashMap<Uuid, crate::dtos::literate::educations::EducationResponse> =
+        crate::models::literate::educations::Entity::find()
+            .filter(crate::models::literate::educations::Column::Id.is_in(education_ids))
+            .filter(crate::models::literate::educations::Column::DeletedAt.is_null())
+            .all(db)
+            .await
+            .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+            .into_iter()
+            .map(|m| {
+                (
+                    m.id,
+                    crate::dtos::literate::educations::EducationResponse {
+                        id: m.id,
+                        code: m.code,
+                        alphabet_code: m.alphabet_code,
+                        abbreviation: m.abbreviation,
+                        name: m.name,
+                        level_id: m.level_id,
+                        group_id: m.group_id,
+                        category_id: m.category_id,
+                        variety_id: m.variety_id,
+                        created_at: m.created_at,
+                        updated_at: m.updated_at,
+                        deleted_at: m.deleted_at,
+                        sync_at: m.sync_at,
+                        created_by: m.created_by,
+                        updated_by: m.updated_by,
+                    },
+                )
+            })
+            .collect();
+
+    let parents_map: HashMap<Uuid, UnitResponse> = if parent_ids.is_empty() {
+        HashMap::new()
+    } else {
+        entity_mod::Entity::find()
+            .filter(entity_mod::Column::Id.is_in(parent_ids))
+            .filter(entity_mod::Column::DeletedAt.is_null())
+            .all(db)
+            .await
+            .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+            .into_iter()
+            .map(|m| {
+                (
+                    m.id,
+                    UnitResponse {
+                        id: m.id,
+                        code: m.code,
+                        name: m.name,
+                        is_active: m.is_active,
+                        unit_type_id: m.unit_type_id,
+                        institution_id: m.institution_id,
+                        parent_id: m.parent_id,
+                        education_id: m.education_id,
+                        feeder_id: m.feeder_id,
+                        lft: m.lft,
+                        rght: m.rght,
+                        created_at: m.created_at,
+                        updated_at: m.updated_at,
+                        sync_at: m.sync_at,
+                        deleted_at: m.deleted_at,
+                        created_by: m.created_by,
+                        updated_by: m.updated_by,
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect()
+    };
+
+    let mut staffes_map: HashMap<Uuid, Vec<crate::dtos::institution::master::staffes::StaffResponse>> =
+        HashMap::new();
+    for s in crate::models::institution::master::staffes::Entity::find()
+        .filter(crate::models::institution::master::staffes::Column::UnitId.is_in(unit_ids))
+        .filter(crate::models::institution::master::staffes::Column::DeletedAt.is_null())
+        .all(db)
+        .await
+        .map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?
+    {
+        staffes_map
+            .entry(s.unit_id)
+            .or_default()
+            .push(crate::dtos::institution::master::staffes::StaffResponse {
+                id: s.id,
+                code: s.code,
+                name: s.name,
+                decree_number: s.decree_number,
+                decree_date: s.decree_date,
+                start_date: s.start_date,
+                end_date: s.end_date,
+                employee_id: s.employee_id,
+                unit_id: s.unit_id,
+                position_type_id: s.position_type_id,
+                created_at: s.created_at,
+                updated_at: s.updated_at,
+                deleted_at: s.deleted_at,
+                sync_at: s.sync_at,
+                created_by: s.created_by,
+                updated_by: s.updated_by,
+            });
+    }
+
+    Ok(items
+        .iter()
+        .map(|item| UnitResponse {
+            id: item.id,
+            code: item.code.clone(),
+            name: item.name.clone(),
+            is_active: item.is_active,
+            unit_type_id: item.unit_type_id,
+            institution_id: item.institution_id,
+            parent_id: item.parent_id,
+            education_id: item.education_id,
+            feeder_id: item.feeder_id,
+            lft: item.lft,
+            rght: item.rght,
+            created_at: item.created_at,
+            updated_at: item.updated_at,
+            sync_at: item.sync_at,
+            deleted_at: item.deleted_at,
+            created_by: item.created_by,
+            updated_by: item.updated_by,
+            unit_type: unit_types_map.get(&item.unit_type_id).cloned(),
+            institution: institutions_map.get(&item.institution_id).cloned(),
+            education: educations_map.get(&item.education_id).cloned(),
+            parent: item
+                .parent_id
+                .and_then(|pid| parents_map.get(&pid).cloned())
+                .map(Box::new),
+            staffes: Some(staffes_map.remove(&item.id).unwrap_or_default()),
+            ..Default::default()
+        })
+        .collect())
+}
+
 #[endpoint(tags("Institution - Master - Unit"), status_codes(200, 500))]
 pub async fn index(
     req: &mut Request,
@@ -849,11 +1083,7 @@ pub async fn index(
     let items = paginator.fetch_page(page.saturating_sub(1)).await.map_err(|e| StatusError::internal_server_error().brief(e.to_string()))?;
 
     let data: Vec<UnitResponse> = if query.with_relations.unwrap_or(false) {
-        let mut full_items = Vec::new();
-        for item in &items {
-            full_items.push(load_unit_with_relations(item, db, LoadUnitRelationsOptions::default()).await?);
-        }
-        full_items
+        load_units_with_default_relations(&items, db).await?
     } else {
         items.into_iter().map(|item| UnitResponse {
             id: item.id,

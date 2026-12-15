@@ -7,10 +7,7 @@ import { slicesSpec } from '../../lib/chart-specs';
 import {
   computeExecutiveInsights,
   enrollmentVsGpaSpec,
-  facultyStudentsVsGpaSpec,
   gpaTierDistribution,
-  groupProgramsByEducation,
-  groupProgramsByFaculty,
   programCoursesCreditsSpec,
   programRatioSpec,
   programResourcesSpec,
@@ -138,12 +135,8 @@ export default function InstitutionDashboard(props: {
   const gpaDelta = createMemo(() => deltaOf(nonZero(d().gpaTrend?.series[0]?.values ?? [])));
   const lastLabel = (l: { categories: string[] } | null) => periodLabel(l?.categories.at(-1));
 
-  // Rollups & insights
+  // Insights
   const insights = createMemo(() => computeExecutiveInsights(programs(), d().totals));
-  const faculties = createMemo(() => groupProgramsByFaculty(programs(), t('rt.unassignedFaculty')));
-  const educations = createMemo(() => groupProgramsByEducation(programs(), t('rt.unassignedLevel')));
-  const hasRealFaculties = createMemo(() => programs().some((p) => p.parent.trim().length > 0));
-  const hasRealEducations = createMemo(() => programs().some((p) => p.education.trim().length > 0));
 
   const ranked = (pick: (p: Row) => number) =>
     programs()
@@ -170,11 +163,6 @@ export default function InstitutionDashboard(props: {
       good: t('rt.gpaTierGood'),
       needsAttention: t('rt.gpaTierAttention'),
     }),
-  );
-  const facultyComboChart = createMemo(() =>
-    hasRealFaculties()
-      ? facultyStudentsVsGpaSpec(faculties(), t('rt.mahasiswa'), t('rt.ipk2'), formatNumber, dec)
-      : null,
   );
   const demo = () => props.demographics ?? null;
   const religionSlices = createMemo(() => {
@@ -472,43 +460,7 @@ export default function InstitutionDashboard(props: {
         </div>
       </section>
 
-      {/* 4. Faculty & Education Level Roll-Up */}
-      <Show when={hasRealFaculties() || hasRealEducations()}>
-        <section class="space-y-4">
-          <SectionHeader id="faculties" title={t('rt.sectionFaculties')} description={t('rt.sectionFacultiesDesc')} />
-          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Show when={facultyComboChart()}>
-              {(spec) => (
-                <ChartCard title={t('rt.facultyComparison')} hint={t('rt.facultyComparisonHint')} wide>
-                  <ChartJs ariaLabel={t('rt.facultyComparison')} height={270} spec={spec()} />
-                </ChartCard>
-              )}
-            </Show>
-            <Show when={hasRealFaculties()}>
-              <RankCard
-                title={t('rt.studentsByFaculty')}
-                hint={t('rt.studentsByFacultyHint')}
-                items={faculties().filter((f) => f.students > 0).map((f) => ({ name: f.name, value: f.students }))}
-                kind="bar"
-              />
-            </Show>
-            <Show when={hasRealEducations()}>
-              <RankCard
-                title={t('rt.studentsByEducation')}
-                hint={t('rt.studentsByEducationHint')}
-                items={educations().filter((e) => e.students > 0).map((e) => ({ name: e.name, value: e.students }))}
-              />
-              <RankCard
-                title={t('rt.programsByEducation')}
-                hint={t('rt.programsByEducationHint')}
-                items={educations().map((e) => ({ name: e.name, value: e.programs }))}
-              />
-            </Show>
-          </div>
-        </section>
-      </Show>
-
-      {/* 5. Student Demographics, Person Reference Profile & Curriculum Mix */}
+      {/* 4. Student Demographics, Person Reference Profile & Curriculum Mix */}
       <Show when={hasDemographicsSection()}>
         <section class="space-y-4">
           <SectionHeader

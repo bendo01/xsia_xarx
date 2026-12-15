@@ -177,6 +177,8 @@ describe('InstitutionDashboard SSR', () => {
     expect(html).toContain('Jenis Dokumen Identitas');
     expect(html).toContain('Kelengkapan Data Demografi (%)');
     expect(html).toContain('Sampel terstratifikasi');
+    expect(html).not.toContain('Ringkasan Fakultas &amp; Jenjang Pendidikan');
+    expect(html).not.toContain('id="faculties"');
   });
 
   it('shows demographic loading placeholder while person-reference stats are pending', () => {

@@ -16,7 +16,9 @@ import {
   loadInstitutionCourseDetail,
   loadInstitutionCurriculumDetail,
   loadInstitutionDemographics,
+  loadInstitutionPrograms,
   loadInstitutionTeachDetail,
+  loadInstitutionUnitOptions,
   resetInstitutionDemographicsCache,
   resetUnitOptionsCache,
   resolveMyInstitution,
@@ -426,5 +428,32 @@ describe('loadInstitutionDemographics', () => {
     const second = await loadInstitutionDemographics(MINE, 'role-1');
     expect(second).toBe(first);
     expect(apiMocks.apiPaginated).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('loadInstitutionPrograms deduplication and caching', () => {
+  it('coalesces concurrent program and unit-option loads into a single API call and does not cache failures', async () => {
+    apiMocks.apiPaginated.mockRejectedValueOnce(new Error('pool timeout'));
+    await expect(loadInstitutionPrograms(MINE)).rejects.toThrow('pool timeout');
+
+    let resolveUnits!: (value: unknown) => void;
+    apiMocks.apiPaginated.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveUnits = resolve; }),
+    );
+
+    const p1 = loadInstitutionPrograms(MINE);
+    const p2 = loadInstitutionPrograms(MINE);
+    const p3 = loadInstitutionUnitOptions(MINE);
+
+    expect(apiMocks.apiPaginated).toHaveBeenCalledTimes(2);
+    resolveUnits({
+      data: [{ id: UNIT, name: 'Prodi A', code: 'PA', institution_id: MINE, unit_type: { code: 5 } }],
+      pagination: { page: 1, per_page: 200, total_page: 1, total_data: 1 },
+    });
+
+    const [programs1, programs2, options] = await Promise.all([p1, p2, p3]);
+    expect(programs1).toEqual(programs2);
+    expect(options).toEqual([{ id: UNIT, name: 'Prodi A' }]);
+    expect(apiMocks.apiPaginated).toHaveBeenCalledTimes(2);
   });
 });

@@ -78,11 +78,13 @@ export async function loadInstitutionStudents(institutionId: string, f: Pick<Stu
   }, { searchParam: 'search' });
 }
 
-/** The institution's study-program units as select options (up to 200, A-Z). */
-// Every list of the rectorat area validates the chosen unit against this list, and its picker shows it:
-// remember it for a few minutes instead of asking on every page. Only a successful answer is kept.
+/** The institution's study-program units (up to 200, A-Z). */
+// Every list of the rectorat area validates the chosen unit against this list, and the dashboard
+// loaders all read it concurrently: cache for a few minutes and coalesce in-flight requests.
+// Only a successful answer is kept.
 const UNITS_TTL_MS = 5 * 60_000;
-const unitOptionCache = new Map<string, { at: number; data: { id: string; name: string }[] }>();
+const programCache = new Map<string, { at: number; data: Program[] }>();
+const programInflight = new Map<string, Promise<Program[]>>();
 let studyProgramTypeCache: { at: number; ids: Set<string> } | null = null;
 
 /** IDs of `unit_types` that represent study programs (cached for a few minutes). */
@@ -97,25 +99,16 @@ export async function loadStudyProgramUnitTypeIds(): Promise<Set<string>> {
 }
 
 export async function loadInstitutionUnitOptions(institutionId: string) {
-  const hit = unitOptionCache.get(institutionId);
-  if (hit && Date.now() - hit.at < UNITS_TTL_MS) return hit.data;
-  const res = await apiPaginated<Raw>('institution/master/units', {
-    page: 1,
-    per_page: 200,
-    institution_id: institutionId,
-    with_relations: 'true',
-  });
-  const data = res.data
-    .filter((u) => (!u.institution_id || u.institution_id === institutionId) && isStudyProgramType(u.unit_type))
-    .map((u) => ({ id: String(u.id), name: String(u.name ?? u.code ?? u.id) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  unitOptionCache.set(institutionId, { at: Date.now(), data });
-  return data;
+  const programs = await loadInstitutionPrograms(institutionId);
+  return programs.map(({ id, name }) => ({ id, name }));
 }
 
-/** Forget the cached unit options (tests). */
+/** Forget the cached unit options and programs (tests). */
 export function resetUnitOptionsCache() {
-  unitOptionCache.clear();
+  programCache.clear();
+  programInflight.clear();
+  dashCache.clear();
+  dashInflight.clear();
   studyProgramTypeCache = null;
 }
 
@@ -367,8 +360,8 @@ export async function loadInstitutionSummary(institutionId: string) {
   ]);
 
   /** Students per study program and per status, from the API's own totals (a page of one row each). */
-  const byUnit = await inBatches(unitOptions.slice(0, 60), 10, async (u) => ({ name: u.name, value: (await total(STUDENTS, { ...inst, unit_id: u.id })) ?? 0 }));
-  const byStatus = await inBatches(statuses, 10, async (st) => ({ name: String(st.name ?? st.code ?? ''), value: (await total(STUDENTS, { ...inst, status_id: st.id })) ?? 0 }));
+  const byUnit = await inBatches(unitOptions.slice(0, 60), 5, async (u) => ({ name: u.name, value: (await total(STUDENTS, { ...inst, unit_id: u.id })) ?? 0 }));
+  const byStatus = await inBatches(statuses, 5, async (st) => ({ name: String(st.name ?? st.code ?? ''), value: (await total(STUDENTS, { ...inst, status_id: st.id })) ?? 0 }));
   const top = (rows: { name: string; value: number }[]) => rows.filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
   return { units, students, activities, candidates, studentsByUnit: top(byUnit), studentsByStatus: top(byStatus) };
 }
@@ -383,21 +376,42 @@ export interface Program {
   feederSynced: boolean;
 }
 
-/** The institution's study programs, A-Z. */
+/** The institution's study programs, A-Z (cached and deduplicated in-flight). */
 export async function loadInstitutionPrograms(institutionId: string): Promise<Program[]> {
-  const res = await apiPaginated<Raw>('institution/master/units', { page: 1, per_page: 200, institution_id: institutionId, with_relations: 'true' });
-  return res.data
-    .filter((u) => (!u.institution_id || u.institution_id === institutionId) && isStudyProgramType(u.unit_type))
-    .map((u) => ({
-      id: String(u.id),
-      name: String(u.name ?? u.code ?? u.id),
-      code: String(u.code ?? ''),
-      education: String(u.education?.name ?? ''),
-      parent: String(u.parent?.name ?? ''),
-      active: u.is_active !== false,
-      feederSynced: Boolean(u.feeder_id),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const hit = programCache.get(institutionId);
+  if (hit && Date.now() - hit.at < UNITS_TTL_MS) return hit.data;
+
+  const existing = programInflight.get(institutionId);
+  if (existing) return existing;
+
+  const pending = (async () => {
+    const res = await apiPaginated<Raw>('institution/master/units', {
+      page: 1,
+      per_page: 200,
+      institution_id: institutionId,
+      with_relations: 'true',
+    });
+    const data = res.data
+      .filter((u) => (!u.institution_id || u.institution_id === institutionId) && isStudyProgramType(u.unit_type))
+      .map((u) => ({
+        id: String(u.id),
+        name: String(u.name ?? u.code ?? u.id),
+        code: String(u.code ?? ''),
+        education: String(u.education?.name ?? ''),
+        parent: String(u.parent?.name ?? ''),
+        active: u.is_active !== false,
+        feederSynced: Boolean(u.feeder_id),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    programCache.set(institutionId, { at: Date.now(), data });
+    if (programCache.size > 100) programCache.delete(programCache.keys().next().value as string);
+    return data;
+  })().finally(() => {
+    programInflight.delete(institutionId);
+  });
+
+  programInflight.set(institutionId, pending);
+  return pending;
 }
 
 /**
@@ -407,6 +421,7 @@ export async function loadInstitutionPrograms(institutionId: string): Promise<Pr
  */
 const DASH_TTL_MS = 5 * 60_000;
 const dashCache = new Map<string, { at: number; data: Raw | null }>();
+const dashInflight = new Map<string, Promise<{ data: Raw | null; failed: boolean }>>();
 
 /**
  * One program's dashboard. `data` is null when the API has none for it ("Unit not found": a program
@@ -417,19 +432,30 @@ async function cachedDashboard(scope: string, unitId: string): Promise<{ data: R
   const key = `${scope}:${unitId}`;
   const hit = dashCache.get(key);
   if (hit && Date.now() - hit.at < DASH_TTL_MS) return { data: hit.data, failed: false };
-  try {
-    const data = await loadUnitDashboard(unitId);
-    dashCache.set(key, { at: Date.now(), data });
-    if (dashCache.size > 500) dashCache.delete(dashCache.keys().next().value as string);
-    return { data, failed: false };
-  } catch (e) {
-    if ((e as Error).message === 'Unit not found') {
-      dashCache.set(key, { at: Date.now(), data: null });
-      return { data: null, failed: false };
+
+  const existing = dashInflight.get(key);
+  if (existing) return existing;
+
+  const pending = (async () => {
+    try {
+      const data = await loadUnitDashboard(unitId);
+      dashCache.set(key, { at: Date.now(), data });
+      if (dashCache.size > 500) dashCache.delete(dashCache.keys().next().value as string);
+      return { data, failed: false };
+    } catch (e) {
+      if ((e as Error).message === 'Unit not found') {
+        dashCache.set(key, { at: Date.now(), data: null });
+        return { data: null, failed: false };
+      }
+      console.warn(`[institution] dashboard of unit ${unitId} unavailable: ${(e as Error).message}`);
+      return { data: null, failed: true };
     }
-    console.warn(`[institution] dashboard of unit ${unitId} unavailable: ${(e as Error).message}`);
-    return { data: null, failed: true };
-  }
+  })().finally(() => {
+    dashInflight.delete(key);
+  });
+
+  dashInflight.set(key, pending);
+  return pending;
 }
 
 /** The full dashboard of one of the institution's study programs (inline detail panel). */
@@ -455,7 +481,7 @@ const prevPositive = (values: number[]) => {
  */
 export async function loadInstitutionAnalytics(institutionId: string, scope: string) {
   const programs = await loadInstitutionPrograms(institutionId);
-  const rows = await inBatches(programs, 5, async (p) => {
+  const rows = await inBatches(programs, 4, async (p) => {
     const [{ data: d, failed }, headcount] = await Promise.all([
       cachedDashboard(scope, p.id),
       apiPaginated<Raw>('academic/student/master/students', { page: 1, per_page: 1, institution_id: institutionId, unit_id: p.id }).then((r) => r.pagination.total_data).catch(() => 0),
@@ -534,10 +560,12 @@ export interface InstitutionDemographics extends IndividualDemographicsSummary {
 
 const DEMO_TTL_MS = 5 * 60_000;
 const demoCache = new Map<string, { at: number; data: InstitutionDemographics }>();
+const demoInflight = new Map<string, Promise<InstitutionDemographics>>();
 
 /** Forget cached institution student demographics (tests). */
 export function resetInstitutionDemographicsCache() {
   demoCache.clear();
+  demoInflight.clear();
 }
 
 const emptyStudentPage = () => ({ data: [] as Raw[], pagination: { page: 1, per_page: 200, total_page: 1, total_data: 0 } });
@@ -553,64 +581,72 @@ export async function loadInstitutionDemographics(institutionId: string, scope: 
   const hit = demoCache.get(key);
   if (hit && Date.now() - hit.at < DEMO_TTL_MS) return hit.data;
 
-  const firstPage = await apiPaginated<Raw>('academic/student/master/students', {
-    page: 1,
-    per_page: 200,
-    institution_id: institutionId,
-  }).catch(emptyStudentPage);
+  const existing = demoInflight.get(key);
+  if (existing) return existing;
 
-  const pageCount = Math.min(firstPage.pagination.total_page, 6);
-  const morePages =
-    pageCount > 1
-      ? await Promise.all(
-          Array.from({ length: pageCount - 1 }, (_, i) =>
-            apiPaginated<Raw>('academic/student/master/students', {
-              page: i + 2,
-              per_page: 200,
-              institution_id: institutionId,
-            })
-              .then((r) => r.data)
-              .catch(() => [] as Raw[]),
-          ),
+  const pending = (async () => {
+    const firstPage = await apiPaginated<Raw>('academic/student/master/students', {
+      page: 1,
+      per_page: 200,
+      institution_id: institutionId,
+    }).catch(emptyStudentPage);
+
+    const pageCount = Math.min(firstPage.pagination.total_page, 6);
+    const extraPageNumbers = pageCount > 1 ? Array.from({ length: pageCount - 1 }, (_, i) => i + 2) : [];
+    const morePages = extraPageNumbers.length
+      ? await inBatches(extraPageNumbers, 3, (page) =>
+          apiPaginated<Raw>('academic/student/master/students', {
+            page,
+            per_page: 200,
+            institution_id: institutionId,
+          })
+            .then((r) => r.data)
+            .catch(() => [] as Raw[]),
         )
       : ([] as Raw[][]);
 
-  const students = [...firstPage.data, ...morePages.flat()];
-  const uniquePeople: { individualId: string; cohort: string; stratum: string }[] = [];
-  const seen = new Set<string>();
-  for (const s of students) {
-    const id = String(s.individual_id ?? '');
-    if (!id || !isUuid(id) || seen.has(id)) continue;
-    seen.add(id);
-    const cohort = String(s.academic_year_name ?? s.academic_year?.name ?? '');
-    const unitId = String(s.unit_id ?? '');
-    uniquePeople.push({ individualId: id, cohort, stratum: `${unitId}:${cohort}` });
-  }
+    const students = [...firstPage.data, ...morePages.flat()];
+    const uniquePeople: { individualId: string; cohort: string; stratum: string }[] = [];
+    const seen = new Set<string>();
+    for (const s of students) {
+      const id = String(s.individual_id ?? '');
+      if (!id || !isUuid(id) || seen.has(id)) continue;
+      seen.add(id);
+      const cohort = String(s.academic_year_name ?? s.academic_year?.name ?? '');
+      const unitId = String(s.unit_id ?? '');
+      uniquePeople.push({ individualId: id, cohort, stratum: `${unitId}:${cohort}` });
+    }
 
-  const targetPeople =
-    uniquePeople.length <= 160 ? uniquePeople : pickStratifiedSample(uniquePeople, 150, (p) => p.stratum);
+    const targetPeople =
+      uniquePeople.length <= 160 ? uniquePeople : pickStratifiedSample(uniquePeople, 150, (p) => p.stratum);
 
-  const fetched = await inBatches(targetPeople, 12, async (item) => {
-    const raw = await apiFetch<Raw>(`person/master/individual/${encodeURIComponent(item.individualId)}`).catch(() => null);
-    const detail = (raw?.data ?? raw) as Raw | null;
-    return detail && typeof detail === 'object' ? { detail, cohort: item.cohort } : null;
+    const fetched = await inBatches(targetPeople, 6, async (item) => {
+      const raw = await apiFetch<Raw>(`person/master/individual/${encodeURIComponent(item.individualId)}`).catch(() => null);
+      const detail = (raw?.data ?? raw) as Raw | null;
+      return detail && typeof detail === 'object' ? { detail, cohort: item.cohort } : null;
+    });
+    const individualRecords = fetched.filter((r): r is { detail: Raw; cohort: string } => r !== null);
+
+    const studentSummary = summarizeUnitStudents(students, firstPage.pagination.total_data);
+    const demographicSummary = summarizeIndividualDemographics(individualRecords, studentSummary.totalStudents);
+    const data: InstitutionDemographics = {
+      totalStudents: studentSummary.totalStudents,
+      fetchedStudents: studentSummary.fetchedStudents,
+      feederSyncedStudents: studentSummary.feederSyncedStudents,
+      registeredStudents: studentSummary.registeredStudents,
+      nisnStudents: studentSummary.nisnStudents,
+      ...demographicSummary,
+    };
+
+    demoCache.set(key, { at: Date.now(), data });
+    if (demoCache.size > 100) demoCache.delete(demoCache.keys().next().value as string);
+    return data;
+  })().finally(() => {
+    demoInflight.delete(key);
   });
-  const individualRecords = fetched.filter((r): r is { detail: Raw; cohort: string } => r !== null);
 
-  const studentSummary = summarizeUnitStudents(students, firstPage.pagination.total_data);
-  const demographicSummary = summarizeIndividualDemographics(individualRecords, studentSummary.totalStudents);
-  const data: InstitutionDemographics = {
-    totalStudents: studentSummary.totalStudents,
-    fetchedStudents: studentSummary.fetchedStudents,
-    feederSyncedStudents: studentSummary.feederSyncedStudents,
-    registeredStudents: studentSummary.registeredStudents,
-    nisnStudents: studentSummary.nisnStudents,
-    ...demographicSummary,
-  };
-
-  demoCache.set(key, { at: Date.now(), data });
-  if (demoCache.size > 100) demoCache.delete(demoCache.keys().next().value as string);
-  return data;
+  demoInflight.set(key, pending);
+  return pending;
 }
 
 /** Runs `fn` over `items` a few at a time so a big institution doesn't fire hundreds of requests at once. */

@@ -12,6 +12,7 @@ pub struct DatabaseConfig {
     pub max_connections: u32,
     pub min_connections: u32,
     pub connect_timeout: u64,
+    pub acquire_timeout: u64,
     pub idle_timeout: u64,
 }
 
@@ -33,10 +34,11 @@ impl Default for DatabaseConfig {
             port,
             database_name,
             url,
-            max_connections: 100,
+            max_connections: 50,
             min_connections: 5,
             connect_timeout: 8000,
-            idle_timeout: 8000,
+            acquire_timeout: 15000,
+            idle_timeout: 60000,
         }
     }
 }
@@ -99,6 +101,10 @@ impl DatabaseConfig {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(default_config.connect_timeout),
+            acquire_timeout: env::var("DB_ACQUIRE_TIMEOUT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(default_config.acquire_timeout),
             idle_timeout: env::var("DB_IDLE_TIMEOUT")
                 .ok()
                 .and_then(|v| v.parse().ok())
