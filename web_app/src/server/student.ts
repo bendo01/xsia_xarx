@@ -33,22 +33,32 @@ export async function loadStudentProfile(individualId: string, choice: Choice): 
 
   let activities: ActivityItem[] = [];
   let advisers: CounsellorItem[] = [];
+  let precomputedTrend: ReturnType<typeof buildTrend> | null = null;
   if (selected) {
     // Sub-records are secondary: a failure leaves that section empty, not the page broken.
-    const [act, adv] = await Promise.all([
+    // Prefer the dedicated `charts/student/{id}` endpoint to avoid up to 10 detail-activities round trips.
+    const [act, adv, chartRaw] = await Promise.all([
       apiFetch<unknown>('academic/student/campaign/student-activities', {
         query: { student_id: selected.id, page: 1, page_size: 50 },
       }).catch(() => null),
       apiFetch<unknown>('academic/student/adviser/counsellors', {
         query: { student_id: selected.id, page: 1, page_size: 10 },
       }).catch(() => null),
+      apiFetch<Record<string, any>>(`charts/student/${enc(selected.id)}`).catch(() => null),
     ]);
     activities = asList<ActivityItem>(act);
     advisers = asList<CounsellorItem>(adv);
+    const chartBody = (chartRaw?.data ?? chartRaw) as Record<string, any> | null;
+    if (chartBody && Array.isArray(chartBody.trend)) {
+      precomputedTrend = chartBody.trend;
+    }
   }
 
-  // Course rows of the 10 latest semesters make the GPA trend exact (as the old page did);
-  // older ones fall back to the semester's own fields. A failure just means coarser numbers.
+  if (precomputedTrend) {
+    return { ...base, students, selected, activities, advisers, trend: precomputedTrend };
+  }
+
+  // Fallback for older API builds without `charts/student/{id}`: course rows of the 10 latest semesters.
   const latest = chronological(activities).slice(-10);
   const details: DetailStat[] = (
     await Promise.all(

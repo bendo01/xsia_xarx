@@ -47,8 +47,12 @@ export default function LecturerProfileView(props: {
   lecturer: LecturerRecord | null;
 }) {
   const l = () => props.lecturer;
-  const sum = () => summarize(l()?.assigned_teaches ?? []);
-  const trend = () => creditTrend(l()?.assigned_teaches ?? [], t('lc.tahunAkademik'));
+  const sum = () => {
+    const c = l()?.chart?.totals;
+    if (c) return { classes: c.classes, credits: c.credits, planned: c.planned, realized: c.realized };
+    return summarize(l()?.assigned_teaches ?? []);
+  };
+  const hasTrend = () => (l()?.chart?.yearlyTrend?.length ?? 0) > 0 || creditTrend(l()?.assigned_teaches ?? [], t('lc.tahunAkademik')).length > 0;
   const homebase = () => l()?.homebases[0];
 
   return (
@@ -92,8 +96,8 @@ export default function LecturerProfileView(props: {
           </TabsList>
 
           <TabsContent value="overview">
-            <Show when={trend().length > 0} fallback={<p class={`${card} p-8 text-center text-sm text-muted-foreground-1`}>{t('lc.belumAdaDataPenugasanPerkuliahanDengan')}</p>}>
-              <TeachingAnalytics items={l()?.assigned_teaches ?? []} />
+            <Show when={hasTrend()} fallback={<p class={`${card} p-8 text-center text-sm text-muted-foreground-1`}>{t('lc.belumAdaDataPenugasanPerkuliahanDengan')}</p>}>
+              <TeachingAnalytics items={l()?.assigned_teaches ?? []} chart={l()?.chart} />
             </Show>
             <p class="mt-3 text-sm"><a href="/lecturer/academic/campaign/transaction/teach" class="text-primary hover:underline">{t('menu.lecturer.teachingActivities')}</a></p>
           </TabsContent>

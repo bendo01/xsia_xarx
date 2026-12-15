@@ -13,7 +13,9 @@ import {
 export const getUnitDashboard = query(async (rawId: string) => {
   'use server';
   const auth = await requireAuth();
-  return loadUnitDashboard(await resolveMyUnit(auth, rawId));
+  const unitId = await resolveMyUnit(auth, rawId);
+  const scope = `${auth.activeRoleItem?.name ?? ''}:${auth.activeRoleItem?.id ?? auth.user?.id ?? ''}`;
+  return loadUnitDashboard(unitId, scope);
 }, 'unit-dashboard');
 
 /** Deep demographic, academic-performance, course-readiness and operational analytics for a unit. */

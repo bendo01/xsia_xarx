@@ -77,7 +77,7 @@ export default function LecturerTeachIndex() {
           when={data().lecturer}
           fallback={<p class="rounded-xs border border-card-line bg-card p-8 text-center text-sm text-muted-foreground-1">{t('lc.noLecturerRecord')}</p>}
         >
-          <TeachingAnalytics items={all()} kpis />
+          <TeachingAnalytics items={all()} chart={data().lecturer?.chart} kpis />
 
           <form method="get" class="flex flex-wrap items-center gap-2">
             <input

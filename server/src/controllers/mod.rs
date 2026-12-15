@@ -13,6 +13,7 @@ pub mod realtime;
 pub mod webhook;
 pub mod ai;
 pub mod preference;
+pub mod chart;
 
 use salvo::Router;
 
@@ -34,5 +35,6 @@ pub fn api_routers() -> Vec<Router> {
         webhook::router(),
         ai::router(),
         preference::router(),
+        chart::router(),
     ]
 }

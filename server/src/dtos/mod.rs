@@ -12,3 +12,4 @@ pub mod auth;
 pub mod webhook;
 pub mod ai;
 pub mod preference;
+pub mod chart;

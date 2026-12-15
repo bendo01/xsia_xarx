@@ -57,8 +57,45 @@ export async function resolveMyUnit(auth: AuthState, raw = ''): Promise<string> 
   throw markSafeError(new Error('Unit not found'));
 }
 
+// Coalesced short-lived cache for the unified `charts/unit/{id}` endpoint so base dashboard
+// and deep analytics loaded concurrently on the unit dashboard share a single API request.
+const UNIT_CHART_TTL_MS = 5 * 60_000;
+const unitChartCache = new Map<string, { at: number; data: { dashboard: Raw; deep: UnitDeepAnalytics } }>();
+const unitChartInflight = new Map<string, Promise<{ dashboard: Raw; deep: UnitDeepAnalytics } | null>>();
+
+async function loadUnitChartBundle(unitId: string, scope: string): Promise<{ dashboard: Raw; deep: UnitDeepAnalytics } | null> {
+  const key = `${scope}:${unitId}`;
+  const hit = unitChartCache.get(key);
+  if (hit && Date.now() - hit.at < UNIT_CHART_TTL_MS) return hit.data;
+
+  const existing = unitChartInflight.get(key);
+  if (existing) return existing;
+
+  const pending = (async () => {
+    try {
+      const raw = await apiFetch<Raw>(`charts/unit/${enc(unitId)}`);
+      const body = (raw?.data ?? raw) as Raw | null;
+      if (!body || typeof body !== 'object' || !body.dashboard?.id || !body.deep) return null;
+      const bundle = { dashboard: body.dashboard as Raw, deep: body.deep as UnitDeepAnalytics };
+      unitChartCache.set(key, { at: Date.now(), data: bundle });
+      if (unitChartCache.size > 200) unitChartCache.delete(unitChartCache.keys().next().value as string);
+      return bundle;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    unitChartInflight.delete(key);
+  });
+
+  unitChartInflight.set(key, pending);
+  return pending;
+}
+
 /** The unit dashboard body (identity, totals and the ready-made chart options). */
-export async function loadUnitDashboard(unitId: string): Promise<Raw> {
+export async function loadUnitDashboard(unitId: string, scope = ''): Promise<Raw> {
+  const chart = await loadUnitChartBundle(unitId, scope);
+  if (chart?.dashboard) return chart.dashboard;
+
   const raw = await apiFetch<Raw>(`institution/master/units/${enc(unitId)}/dashboard`);
   const body = (raw.data ?? raw) as Raw;
   if (!body || !body.id) throw markSafeError(new Error('Unit not found'));
@@ -73,20 +110,28 @@ const deepCache = new Map<string, { at: number; data: UnitDeepAnalytics }>();
 /** Forget cached deep unit analytics (tests). */
 export function resetUnitDeepAnalyticsCache() {
   deepCache.clear();
+  unitChartCache.clear();
+  unitChartInflight.clear();
 }
 
 const emptyPage = () => ({ data: [] as Raw[], pagination: { page: 1, per_page: 200, total_page: 1, total_data: 0 } });
 
 /**
- * In-depth unit analytics beyond the base dashboard endpoint: student marital status, religion,
- * gender, age, education, occupation, income, special-needs/KIP flags, data completeness,
- * IPK/IPS/SKS performance tiers, entry pathways, course readiness, admission funnel, and
- * homebase lecturer breakdown.
+ * In-depth unit analytics beyond the base dashboard endpoint: prefers the unified SQL-backed
+ * `charts/unit/{id}` endpoint (full census, single HTTP round trip) and falls back to multi-call
+ * aggregation for older API servers.
  */
 export async function loadUnitDeepAnalytics(unitId: string, scope: string): Promise<UnitDeepAnalytics> {
   const key = `${scope}:${unitId}`;
   const hit = deepCache.get(key);
   if (hit && Date.now() - hit.at < DEEP_TTL_MS) return hit.data;
+
+  const chart = await loadUnitChartBundle(unitId, scope);
+  if (chart?.deep) {
+    deepCache.set(key, { at: Date.now(), data: chart.deep });
+    if (deepCache.size > 200) deepCache.delete(deepCache.keys().next().value as string);
+    return chart.deep;
+  }
 
   const [studentsP1, activitiesP1, coursesRes, campaignsRes, teachesRes, homebasesRes] = await Promise.all([
     apiPaginated<Raw>('academic/student/master/students', { page: 1, per_page: 200, unit_id: unitId }).catch(emptyPage),

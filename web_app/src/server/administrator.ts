@@ -19,6 +19,53 @@ import { isUuid } from '../lib/validation';
 type Raw = Record<string, any>;
 const ZERO = '00000000-0000-0000-0000-000000000000';
 
+interface AdministratorChartBundle {
+  counts: AdministratorCounts;
+  system: AdministratorSystemAnalytics;
+  personStatistics: Raw;
+}
+
+// Coalesced short-lived cache so counts, system analytics, and person statistics
+// loaded concurrently on the administrator dashboard share ONE `charts/administrator` call.
+const ADMIN_CHART_TTL_MS = 2 * 60_000;
+let adminChartCache: { at: number; data: AdministratorChartBundle } | null = null;
+let adminChartInflight: Promise<AdministratorChartBundle | null> | null = null;
+
+/** Forget cached administrator chart bundle (tests). */
+export function resetAdministratorChartCache() {
+  adminChartCache = null;
+  adminChartInflight = null;
+}
+
+async function fetchAdministratorChartBundle(): Promise<AdministratorChartBundle | null> {
+  if (adminChartCache && Date.now() - adminChartCache.at < ADMIN_CHART_TTL_MS) {
+    return adminChartCache.data;
+  }
+  if (adminChartInflight) return adminChartInflight;
+
+  const pending = (async () => {
+    try {
+      const raw = await apiFetch<Raw>('charts/administrator');
+      const body = (raw?.data ?? raw) as Raw | null;
+      if (!body || typeof body !== 'object' || !body.counts || !body.system) return null;
+      const bundle: AdministratorChartBundle = {
+        counts: body.counts as AdministratorCounts,
+        system: body.system as AdministratorSystemAnalytics,
+        personStatistics: (body.personStatistics ?? {}) as Raw,
+      };
+      adminChartCache = { at: Date.now(), data: bundle };
+      return bundle;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    adminChartInflight = null;
+  });
+
+  adminChartInflight = pending;
+  return pending;
+}
+
 /** Throws `Forbidden` unless the active role is administrator. */
 export function requireAdministrator(auth: AuthState): void {
   if (auth.activeRole !== 'administrator') throw markSafeError(new Error('Forbidden'));
@@ -85,8 +132,11 @@ const COUNT_SOURCES: [keyof AdministratorCounts, string][] = [
   ['rooms', 'building/master/rooms'],
 ];
 
-/** Totals for the dashboard cards & volume charts: one page-size-1 request per source; a failed source counts as 0. */
+/** Totals for the dashboard cards & volume charts: prefers the optimized `charts/administrator` endpoint. */
 export async function loadAdministratorCounts(): Promise<AdministratorCounts> {
+  const bundle = await fetchAdministratorChartBundle();
+  if (bundle?.counts) return bundle.counts;
+
   const results = await Promise.allSettled(COUNT_SOURCES.map(([, path]) => apiPaginated(path, { page: 1, per_page: 1 })));
   const counts: AdministratorCounts = {
     users: 0,
@@ -117,9 +167,13 @@ export async function loadAdministratorCounts(): Promise<AdministratorCounts> {
   return counts;
 }
 
-/** Person demographics for the dashboard charts. */
+/** Person demographics for the dashboard charts: prefers the optimized `charts/administrator` endpoint. */
 export async function loadPersonStatistics(auth: AuthState): Promise<PersonStatistics> {
   requireAdministrator(auth);
+  const bundle = await fetchAdministratorChartBundle();
+  if (bundle?.personStatistics && typeof bundle.personStatistics.total === 'number') {
+    return normaliseStatistics(bundle.personStatistics);
+  }
   return normaliseStatistics(await apiFetch<Raw>('person/master/individual/statistics'));
 }
 
@@ -138,9 +192,12 @@ export interface AdministratorSystemAnalytics {
   knowledge: KnowledgeSummary;
 }
 
-/** System-wide breakdowns: units by type, institution directory, Feeder sync parity, and AI knowledge base. */
+/** System-wide breakdowns: prefers the optimized `charts/administrator` endpoint. */
 export async function loadAdministratorSystemAnalytics(auth: AuthState): Promise<AdministratorSystemAnalytics> {
   requireAdministrator(auth);
+  const bundle = await fetchAdministratorChartBundle();
+  if (bundle?.system) return bundle.system;
+
   const [unitsRes, institutionsRes, feederRes, knowledgeRes] = await Promise.allSettled([
     apiPaginated<Raw>('institution/master/units', { page: 1, per_page: 200, with_relations: 'true' }),
     apiPaginated<Raw>('institution/master/institutions', { page: 1, per_page: 100 }),
@@ -199,7 +256,7 @@ export async function loadAdministratorInstitutionAnalytics(
   const scope = `${auth.activeRole}:${auth.activeRoleId ?? ''}`;
   const [analytics, summary] = await Promise.all([
     loadInstitutionAnalytics(institutionId, scope),
-    loadInstitutionSummary(institutionId).catch(() => ({ studentsByStatus: [] })),
+    loadInstitutionSummary(institutionId, scope).catch(() => ({ studentsByStatus: [] })),
   ]);
   return {
     institutionId,

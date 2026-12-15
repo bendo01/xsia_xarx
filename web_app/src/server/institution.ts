@@ -88,6 +88,41 @@ const programCache = new Map<string, { at: number; data: Program[] }>();
 const programInflight = new Map<string, Promise<Program[]>>();
 let studyProgramTypeCache: { at: number; ids: Set<string> } | null = null;
 
+// Coalesced short-lived cache for the unified `charts/institution/{id}` endpoint so
+// summary, analytics and demographics loaded concurrently share a single API request.
+const INST_CHART_TTL_MS = 5 * 60_000;
+const instChartCache = new Map<string, { at: number; data: Raw }>();
+const instChartInflight = new Map<string, Promise<Raw | null>>();
+
+async function loadInstitutionChartBundle(institutionId: string, scope: string): Promise<Raw | null> {
+  const key = `${scope}:${institutionId}`;
+  const hit = instChartCache.get(key);
+  if (hit && Date.now() - hit.at < INST_CHART_TTL_MS) return hit.data;
+
+  const existing = instChartInflight.get(key);
+  if (existing) return existing;
+
+  const pending = (async () => {
+    try {
+      const raw = await apiFetch<Raw>(`charts/institution/${encodeURIComponent(institutionId)}`);
+      const body = (raw?.data ?? raw) as Raw | null;
+      if (!body || typeof body !== 'object' || !body.totals || !body.summary || !body.demographics) {
+        return null;
+      }
+      instChartCache.set(key, { at: Date.now(), data: body });
+      if (instChartCache.size > 100) instChartCache.delete(instChartCache.keys().next().value as string);
+      return body;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    instChartInflight.delete(key);
+  });
+
+  instChartInflight.set(key, pending);
+  return pending;
+}
+
 /** IDs of `unit_types` that represent study programs (cached for a few minutes). */
 export async function loadStudyProgramUnitTypeIds(): Promise<Set<string>> {
   if (studyProgramTypeCache && Date.now() - studyProgramTypeCache.at < UNITS_TTL_MS) {
@@ -110,6 +145,8 @@ export function resetUnitOptionsCache() {
   programInflight.clear();
   dashCache.clear();
   dashInflight.clear();
+  instChartCache.clear();
+  instChartInflight.clear();
   studyProgramTypeCache = null;
 }
 
@@ -344,8 +381,20 @@ export async function loadInstitutionCourseDetail(institutionId: string, courseI
   };
 }
 
-/** Headline totals for the institution home (only endpoints the API scopes by institution). */
-export async function loadInstitutionSummary(institutionId: string) {
+/** Headline totals for the institution home: prefers the unified `charts/institution/{id}` endpoint. */
+export async function loadInstitutionSummary(institutionId: string, scope = '') {
+  const chart = await loadInstitutionChartBundle(institutionId, scope);
+  if (chart?.summary) {
+    return chart.summary as {
+      units: number | null;
+      students: number | null;
+      activities: number | null;
+      candidates: number | null;
+      studentsByUnit: { name: string; value: number }[];
+      studentsByStatus: { name: string; value: number }[];
+    };
+  }
+
   const total = (path: string, extra: Raw = {}) =>
     apiPaginated<Raw>(path, { page: 1, per_page: 1, ...extra }).then((r) => r.pagination.total_data).catch(() => null);
   const inst = { institution_id: institutionId };
@@ -547,6 +596,24 @@ async function loadUnitHomebaseLecturers(unitId: string, inactiveStatusIds: Read
  * whose dashboard cannot be read still gets a row (marked not loaded) and is counted in `failed`.
  */
 export async function loadInstitutionAnalytics(institutionId: string, scope: string) {
+  const chart = await loadInstitutionChartBundle(institutionId, scope);
+  if (chart?.totals && Array.isArray(chart.programs)) {
+    return {
+      institutionName: String(chart.institutionName ?? ''),
+      failed: Number(chart.failed ?? 0),
+      totals: chart.totals,
+      studentTrend: chart.studentTrend ?? null,
+      registrantTrend: chart.registrantTrend ?? null,
+      gpaTrend: chart.gpaTrend ?? null,
+      religionTrend: chart.religionTrend ?? null,
+      studentRegions: chart.studentRegions ?? [],
+      lecturerGroups: chart.lecturerGroups ?? [],
+      lecturerRanks: chart.lecturerRanks ?? [],
+      courseCategories: chart.courseCategories ?? [],
+      programs: chart.programs,
+    };
+  }
+
   const [programs, studentStatuses, lecturerStatuses] = await Promise.all([
     loadInstitutionPrograms(institutionId),
     apiPaginated<Raw>('academic/student/reference/statuses', { page: 1, per_page: 100 }).then((r) => r.data).catch(() => [] as Raw[]),
@@ -668,6 +735,8 @@ const demoInflight = new Map<string, Promise<InstitutionDemographics>>();
 export function resetInstitutionDemographicsCache() {
   demoCache.clear();
   demoInflight.clear();
+  instChartCache.clear();
+  instChartInflight.clear();
 }
 
 const emptyStudentPage = () => ({ data: [] as Raw[], pagination: { page: 1, per_page: 200, total_page: 1, total_data: 0 } });
@@ -687,6 +756,14 @@ export async function loadInstitutionDemographics(institutionId: string, scope: 
   if (existing) return existing;
 
   const pending = (async () => {
+    const chart = await loadInstitutionChartBundle(institutionId, scope);
+    if (chart?.demographics) {
+      const data = chart.demographics as InstitutionDemographics;
+      demoCache.set(key, { at: Date.now(), data });
+      if (demoCache.size > 100) demoCache.delete(demoCache.keys().next().value as string);
+      return data;
+    }
+
     const firstPage = await apiPaginated<Raw>('academic/student/master/students', {
       page: 1,
       per_page: 200,

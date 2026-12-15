@@ -59,6 +59,36 @@ export interface AssignedTeach {
   class_capacity?: number;
 }
 
+export interface LecturerChartYearStat {
+  yearId: string;
+  yearName: string;
+  yearCode: number;
+  credits: number;
+  classes: number;
+  planned: number;
+  realized: number;
+}
+
+export interface LecturerChartData {
+  lecturerId: string;
+  code: string;
+  nidn?: string | null;
+  name?: string | null;
+  totals: {
+    classes: number;
+    credits: number;
+    planned: number;
+    realized: number;
+    completionRate: number | null;
+    coursesTaught: number;
+    academicAdvisees: number;
+    finalAssignmentAdvisees: number;
+  };
+  yearlyTrend: LecturerChartYearStat[];
+  classesByCredit: { credit: number; classes: number }[];
+  mostTaughtCourses: { name: string; value: number }[];
+}
+
 export interface LecturerRecord {
   id: string;
   code: string;
@@ -79,4 +109,5 @@ export interface LecturerRecord {
   academic_ranks: AcademicRankItem[];
   academic_groups: AcademicGroupItem[];
   assigned_teaches: AssignedTeach[];
+  chart?: LecturerChartData | null;
 }

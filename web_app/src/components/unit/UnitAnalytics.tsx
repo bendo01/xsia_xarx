@@ -354,7 +354,7 @@ export default function UnitAnalytics(props: {
     if (props.activeStudents !== undefined) return props.activeStudents;
     const activeFromChart = statusTotals().filter((x) => statusTone(x.name) === 'green');
     if (activeFromChart.length > 0) return activeFromChart.reduce((s, x) => s + x.value, 0);
-    const activeFromDeep = (deep()?.students.byStatus ?? []).filter((x) => statusTone(x.name) === 'green');
+    const activeFromDeep = (deep()?.byStatus ?? []).filter((x) => statusTone(x.name) === 'green');
     if (activeFromDeep.length > 0) return activeFromDeep.reduce((s, x) => s + x.value, 0);
     return totalStudentsCensus();
   });

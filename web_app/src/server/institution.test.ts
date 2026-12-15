@@ -426,7 +426,7 @@ describe('loadInstitutionDemographics', () => {
       { name: 'Teknisi', value: 1 },
     ]);
     expect(first.flags).toEqual({ specialNeed: 1, kipKps: 1, deceased: 0 });
-    expect(apiMocks.apiFetch).toHaveBeenCalledTimes(2);
+    expect(apiMocks.apiFetch.mock.calls.filter(([p]) => String(p).startsWith('person/master/individual/'))).toHaveLength(2);
 
     // Cached for the same scope + institution
     const second = await loadInstitutionDemographics(MINE, 'role-1');

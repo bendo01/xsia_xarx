@@ -137,7 +137,8 @@ export const getInstitutionStudentProfile = query(async (rawId: string, studentI
 
 export const getInstitutionSummary = query(async (rawId: string) => {
   'use server';
-  return loadInstitutionSummary(resolveMyInstitution(await requireAuth(), rawId));
+  const auth = await requireAuth();
+  return loadInstitutionSummary(resolveMyInstitution(auth, rawId), auth.activeRoleId ?? '');
 }, 'institution-summary');
 
 export const getInstitutionAnalytics = query(async (rawId: string) => {

@@ -7,7 +7,7 @@ import { apiFetch } from './api';
 import type { AuthState } from './auth';
 import { isUnitLecturer, resolveMyUnit } from './unit';
 import { asList, resolveIndividualId, shapeIndividual } from '../lib/student-select';
-import type { AssignedTeach, LecturerRecord } from '../lib/lecturer-types';
+import type { AssignedTeach, LecturerChartData, LecturerRecord } from '../lib/lecturer-types';
 
 const enc = encodeURIComponent;
 const ZERO = '00000000-0000-0000-0000-000000000000';
@@ -43,14 +43,30 @@ export function shapeLecturer(raw: Raw): LecturerRecord {
   };
 }
 
+/** Pre-aggregated lecturer teaching charts from the dedicated `charts/lecturer/{id}` endpoint. */
+export async function loadLecturerCharts(lecturerId: string): Promise<LecturerChartData | null> {
+  try {
+    const raw = await apiFetch<Raw>(`charts/lecturer/${enc(lecturerId)}`);
+    const body = (raw?.data ?? raw) as Raw | null;
+    if (!body || typeof body !== 'object' || !body.totals || !Array.isArray(body.yearlyTrend)) return null;
+    return body as LecturerChartData;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadLecturerRecord(lecturerId: string): Promise<LecturerRecord> {
-  const raw = await apiFetch<Raw>(`academic/lecturer/master/lecturers/${enc(lecturerId)}`);
+  const [raw, chart] = await Promise.all([
+    apiFetch<Raw>(`academic/lecturer/master/lecturers/${enc(lecturerId)}`),
+    loadLecturerCharts(lecturerId),
+  ]);
   const rec = shapeLecturer((raw.data ?? raw) as Raw);
   if (rec.assigned_teaches.length === 0) {
     // Older API builds omit the relation: fall back to the dedicated endpoint.
     rec.assigned_teaches = await loadAssignedTeaches(rec.id);
   }
   rec.assigned_teaches = rec.assigned_teaches.filter((t) => !t.lecturer_id || t.lecturer_id === rec.id);
+  rec.chart = chart;
   return rec;
 }
 
