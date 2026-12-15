@@ -983,8 +983,8 @@
           "method": "GET",
           "path": "academic/campaign/transaction/activities/{}",
           "sources": [
-            "server/institution.ts:214",
-            "server/institution.ts:276",
+            "server/institution.ts:208",
+            "server/institution.ts:270",
             "server/crud.ts:46",
             "server/crud.ts:63",
             "server/crud.ts:181",
@@ -1007,7 +1007,7 @@
           "method": "GET",
           "path": "academic/campaign/transaction/class-codes/{}",
           "sources": [
-            "server/institution.ts:267",
+            "server/institution.ts:261",
             "server/crud.ts:46",
             "server/crud.ts:181",
             "server/enrollment.ts:124",
@@ -1054,7 +1054,7 @@
           "method": "GET",
           "path": "academic/campaign/transaction/schedules",
           "sources": [
-            "server/institution.ts:242",
+            "server/institution.ts:236",
             "server/crud.ts:30",
             "server/crud.ts:197",
             "server/enrollment.ts:170"
@@ -1073,7 +1073,7 @@
           "method": "GET",
           "path": "academic/campaign/transaction/teach-decrees",
           "sources": [
-            "server/institution.ts:216",
+            "server/institution.ts:210",
             "server/crud.ts:30",
             "server/crud.ts:197",
             "server/crud.ts:297",
@@ -1117,7 +1117,7 @@
           "method": "GET",
           "path": "academic/campaign/transaction/teaches/{}",
           "sources": [
-            "server/institution.ts:240",
+            "server/institution.ts:234",
             "server/unit.ts:425",
             "server/crud.ts:46",
             "server/crud.ts:181",
@@ -1129,9 +1129,9 @@
           "method": "GET",
           "path": "academic/campaign/transaction/teaches",
           "sources": [
-            "server/institution.ts:217",
-            "server/institution.ts:269",
-            "server/institution.ts:303",
+            "server/institution.ts:211",
+            "server/institution.ts:263",
+            "server/institution.ts:297",
             "server/unit.ts:96",
             "server/unit.ts:342",
             "server/unit.ts:360",
@@ -1146,7 +1146,7 @@
           "method": "GET",
           "path": "academic/candidate/master/candidates",
           "sources": [
-            "server/institution.ts:631"
+            "server/institution.ts:769"
           ]
         },
         {
@@ -1185,7 +1185,7 @@
           "method": "GET",
           "path": "academic/course/master/courses/{}",
           "sources": [
-            "server/institution.ts:299",
+            "server/institution.ts:293",
             "server/crud.ts:46",
             "server/crud.ts:181",
             "server/enrollment.ts:120",
@@ -1226,7 +1226,7 @@
           "method": "GET",
           "path": "academic/course/master/curriculums/{}",
           "sources": [
-            "server/institution.ts:180",
+            "server/institution.ts:174",
             "server/crud.ts:46",
             "server/crud.ts:106",
             "server/crud.ts:181"
@@ -1267,7 +1267,7 @@
           "method": "GET",
           "path": "academic/course/reference/semesters",
           "sources": [
-            "server/institution.ts:182"
+            "server/institution.ts:176"
           ]
         },
         {
@@ -1293,8 +1293,17 @@
         },
         {
           "method": "GET",
+          "path": "academic/lecturer/reference/statuses",
+          "sources": [
+            "server/institution.ts:553"
+          ]
+        },
+        {
+          "method": "GET",
           "path": "academic/lecturer/transaction/homebases",
           "sources": [
+            "server/institution.ts:518",
+            "server/institution.ts:528",
             "server/unit.ts:97",
             "server/unit.ts:272",
             "server/unit.ts:298",
@@ -1344,7 +1353,7 @@
           "method": "GET",
           "path": "academic/student/campaign/student-activities",
           "sources": [
-            "server/institution.ts:146",
+            "server/institution.ts:140",
             "server/unit.ts:93",
             "server/unit.ts:116",
             "server/unit.ts:232",
@@ -1356,7 +1365,7 @@
           "method": "GET",
           "path": "academic/student/master/students/{}",
           "sources": [
-            "server/institution.ts:164",
+            "server/institution.ts:158",
             "server/unit.ts:319",
             "server/student.ts:22",
             "server/enrollment.ts:59",
@@ -1375,10 +1384,11 @@
           "method": "GET",
           "path": "academic/student/master/students",
           "sources": [
-            "server/institution.ts:71",
-            "server/institution.ts:461",
-            "server/institution.ts:556",
-            "server/institution.ts:567",
+            "server/institution.ts:72",
+            "server/institution.ts:568",
+            "server/institution.ts:572",
+            "server/institution.ts:690",
+            "server/institution.ts:700",
             "server/unit.ts:92",
             "server/unit.ts:107",
             "server/unit.ts:194",
@@ -1389,7 +1399,8 @@
           "method": "GET",
           "path": "academic/student/reference/statuses",
           "sources": [
-            "server/institution.ts:366",
+            "server/institution.ts:360",
+            "server/institution.ts:552",
             "server/unit.ts:209"
           ]
         },
@@ -1986,7 +1997,7 @@
           "method": "GET",
           "path": "institution/master/employees",
           "sources": [
-            "server/institution.ts:625",
+            "server/institution.ts:763",
             "server/crud.ts:275"
           ]
         },
@@ -2021,9 +2032,8 @@
           "method": "GET",
           "path": "institution/master/units",
           "sources": [
-            "server/institution.ts:58",
-            "server/institution.ts:102",
-            "server/institution.ts:388"
+            "server/institution.ts:59",
+            "server/institution.ts:389"
           ]
         },
         {
@@ -2037,14 +2047,14 @@
           "method": "GET",
           "path": "institution/reference/unit-types",
           "sources": [
-            "server/institution.ts:93"
+            "server/institution.ts:96"
           ]
         },
         {
           "method": "GET",
           "path": "person/master/individual/{}",
           "sources": [
-            "server/institution.ts:594",
+            "server/institution.ts:726",
             "server/unit.ts:49",
             "server/unit.ts:149"
           ]

@@ -3,6 +3,11 @@ import { periodLabel, totalsPerCategory } from './analytics';
 import type { ChartSpec } from './chartjs';
 import type { LineData, Slice } from './unit-dashboard';
 
+/** Standard maximum ideal lecturer-to-student ratio (1 lecturer : 30 active students). */
+export const MAX_IDEAL_LECTURER_STUDENT_RATIO = 30;
+
+export const isIdealLecturerStudentRatio = (ratio: number) => ratio <= MAX_IDEAL_LECTURER_STUDENT_RATIO;
+
 export interface ProgramMetrics {
   id: string;
   name: string;
@@ -13,6 +18,8 @@ export interface ProgramMetrics {
   feederSynced: boolean;
   loaded: boolean;
   students: number;
+  /** Active student headcount used for lecturer-to-student ratio (defaults to `students` when omitted). */
+  activeStudents?: number;
   courses: number;
   credits: number;
   curricula: number;
@@ -85,6 +92,7 @@ export function groupProgramsByFaculty(programs: ProgramMetrics[], fallbackLabel
   return [...by.entries()]
     .map(([name, rows]) => {
       const students = rows.reduce((s, r) => s + r.students, 0);
+      const activeStudents = rows.reduce((s, r) => s + (r.activeStudents ?? r.students), 0);
       const lecturers = rows.reduce((s, r) => s + r.lecturers, 0);
       return {
         name,
@@ -94,7 +102,7 @@ export function groupProgramsByFaculty(programs: ProgramMetrics[], fallbackLabel
         courses: rows.reduce((s, r) => s + r.courses, 0),
         credits: rows.reduce((s, r) => s + r.credits, 0),
         weightedGpa: computeWeightedGpa(rows),
-        ratio: lecturers > 0 ? round1(students / lecturers) : null,
+        ratio: lecturers > 0 && activeStudents > 0 ? round1(activeStudents / lecturers) : null,
       };
     })
     .sort((a, b) => b.students - a.students || b.programs - a.programs || a.name.localeCompare(b.name));
@@ -189,7 +197,7 @@ export function computeExecutiveInsights(
     ? {
         name: topRatio.name,
         ratio: topRatio.studentLecturerRatio as number,
-        students: topRatio.students,
+        students: topRatio.activeStudents ?? topRatio.students,
         lecturers: topRatio.lecturers,
       }
     : null;
@@ -337,7 +345,7 @@ export function facultyStudentsVsGpaSpec(
   };
 }
 
-/** Horizontal bars ranking study programs by Student-to-Lecturer Ratio (highest load first). */
+/** Horizontal bars ranking study programs by Lecturer-to-Student Ratio (highest load first; green <= 1:30, red > 1:30). */
 export function programRatioSpec(programs: ProgramMetrics[], label: string, limit = 14): ChartSpec | null {
   const rows = programs
     .filter((p) => p.studentLecturerRatio !== null && p.studentLecturerRatio > 0)
@@ -348,7 +356,16 @@ export function programRatioSpec(programs: ProgramMetrics[], label: string, limi
     kind: 'bar',
     horizontal: true,
     labels: rows.map((r) => r.name),
-    datasets: [{ label, data: rows.map((r) => r.studentLecturerRatio as number), color: '#f59e0b' }],
+    datasets: [
+      {
+        label,
+        data: rows.map((r) => r.studentLecturerRatio as number),
+        color: '#f59e0b',
+        colors: rows.map((r) =>
+          isIdealLecturerStudentRatio(r.studentLecturerRatio as number) ? '#10b981' : '#ef4444',
+        ),
+      },
+    ],
     noLegend: true,
     precision: 1,
     format: (n) => `1 : ${n}`,

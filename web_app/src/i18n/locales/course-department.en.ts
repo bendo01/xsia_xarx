@@ -692,7 +692,7 @@ export const cdEn: Record<string, string> = {
     kpiTeachingClasses: 'Teaching Classes',
     kpiMedianAge: 'Median Student Age',
     kpiDataQuality: 'Demographic Quality',
-    ratioCaption: 'Ratio 1 : {{ratio}}',
+    ratioCaption: 'L:S Ratio 1 : {{ratio}} (max 1:30)',
     avgSksCaption: '{{credits}} SKS · avg {{avg}}/course',
     curriculaStaffCaption: '{{curricula}} curricula · {{staff}} staff',
     lockedOpenCaption: '{{locked}} locked · {{open}} open',

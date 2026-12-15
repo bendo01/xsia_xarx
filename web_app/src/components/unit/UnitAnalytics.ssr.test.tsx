@@ -197,5 +197,15 @@ describe('UnitAnalytics (server render)', () => {
     expect(baseHtml).toContain('id="overview"');
     expect(baseHtml).toContain('id="trends"');
     expect(baseHtml).toContain('Islam');
+    expect(baseHtml).toContain('Identitas &amp; Metadata Program Studi');
+  });
+
+  it('hides the identity & metadata card when hideIdentity is set', () => {
+    const html = renderToString(() => (
+      <UnitAnalytics unit={MOCK_UNIT} activeStudents={210} homebaseLecturers={10} hideIdentity />
+    ));
+    expect(html).not.toContain('Identitas &amp; Metadata Program Studi');
+    expect(html).toContain('id="lecturers"');
+    expect(html).toContain('1 : 21,0');
   });
 });

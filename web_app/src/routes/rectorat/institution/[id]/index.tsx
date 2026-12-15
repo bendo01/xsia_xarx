@@ -71,6 +71,7 @@ export default function InstitutionHome() {
   const refreshing = () => isPending(() => data());
   // The program shown in detail: the one asked for, else the one with the most students.
   const selectedId = () => one(q().program) || data().programs.find((p) => p.loaded)?.id || '';
+  const selectedProgram = () => data().programs.find((p) => p.id === selectedId()) ?? null;
   const detail = createMemo(() => (selectedId() ? getInstitutionProgram(params.id as string, selectedId()) : null));
 
   return (
@@ -112,7 +113,16 @@ export default function InstitutionHome() {
               selectedId={selectedId()}
             >
               <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
-                <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
+                <Show when={detail()}>
+                  {(dash) => (
+                    <UnitAnalytics
+                      unit={dash() as Record<string, any>}
+                      activeStudents={selectedProgram()?.activeStudents}
+                      homebaseLecturers={selectedProgram()?.lecturers}
+                      hideIdentity
+                    />
+                  )}
+                </Show>
               </Errored>
             </InstitutionDashboard>
           )}
@@ -129,7 +139,16 @@ export default function InstitutionHome() {
                 selectedId={selectedId()}
               >
                 <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
-                  <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
+                  <Show when={detail()}>
+                  {(dash) => (
+                    <UnitAnalytics
+                      unit={dash() as Record<string, any>}
+                      activeStudents={selectedProgram()?.activeStudents}
+                      homebaseLecturers={selectedProgram()?.lecturers}
+                      hideIdentity
+                    />
+                  )}
+                </Show>
                 </Errored>
               </InstitutionDashboard>
             }
@@ -143,7 +162,16 @@ export default function InstitutionHome() {
               selectedId={selectedId()}
             >
               <Errored fallback={(err) => <p role="alert" class="rounded-xs border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{(err() as Error).message}</p>}>
-                <Show when={detail()}>{(dash) => <UnitAnalytics unit={dash() as Record<string, any>} />}</Show>
+                <Show when={detail()}>
+                  {(dash) => (
+                    <UnitAnalytics
+                      unit={dash() as Record<string, any>}
+                      activeStudents={selectedProgram()?.activeStudents}
+                      homebaseLecturers={selectedProgram()?.lecturers}
+                      hideIdentity
+                    />
+                  )}
+                </Show>
               </Errored>
             </InstitutionDashboardWithDemographics>
           </Loading>

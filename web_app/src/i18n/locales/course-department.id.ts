@@ -692,7 +692,7 @@ export const cdId: Record<string, string> = {
     kpiTeachingClasses: 'Kelas Perkuliahan',
     kpiMedianAge: 'Median Usia Mahasiswa',
     kpiDataQuality: 'Kelengkapan Demografi',
-    ratioCaption: 'Rasio 1 : {{ratio}}',
+    ratioCaption: 'Rasio D:M 1 : {{ratio}} (maks. 1:30)',
     avgSksCaption: '{{credits}} SKS · rata-rata {{avg}}/MK',
     curriculaStaffCaption: '{{curricula}} kurikulum · {{staff}} staf',
     lockedOpenCaption: '{{locked}} terkunci · {{open}} terbuka',

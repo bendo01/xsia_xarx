@@ -13,7 +13,8 @@ import {
 } from '../../lib/analytics';
 import { seriesSpec, slicesSpec } from '../../lib/chart-specs';
 import { colorOf } from '../../lib/chartjs';
-import { enrollmentVsGpaSpec, seriesTotals, yoyGrowthSpec } from '../../lib/institution-analytics';
+import { enrollmentVsGpaSpec, isIdealLecturerStudentRatio, seriesTotals, yoyGrowthSpec } from '../../lib/institution-analytics';
+import { statusTone } from '../../lib/status-tone';
 import {
   admissionFunnelSpec,
   ageDistributionSpec,
@@ -53,11 +54,9 @@ const gpaClass = (g: number) =>
       : 'text-red-600 dark:text-red-400';
 
 const ratioClass = (r: number) =>
-  r <= 30
+  isIdealLecturerStudentRatio(r)
     ? 'text-emerald-600 dark:text-emerald-400'
-    : r <= 45
-      ? 'text-amber-600 dark:text-amber-400'
-      : 'text-red-600 dark:text-red-400';
+    : 'text-red-600 dark:text-red-400';
 
 export const UNIT_NAV_LINKS = [
   { href: '#overview', label: 'cd.navOverview' },
@@ -317,6 +316,9 @@ export default function UnitAnalytics(props: {
   unit: Record<string, any>;
   deep?: UnitDeepAnalytics | null;
   deepLoading?: boolean;
+  hideIdentity?: boolean;
+  activeStudents?: number;
+  homebaseLecturers?: number;
 }) {
   const u = () => props.unit;
   const deep = () => props.deep ?? null;
@@ -348,15 +350,25 @@ export default function UnitAnalytics(props: {
     return Math.max(fromDeep, fromStatus);
   });
 
+  const activeStudentsCount = createMemo(() => {
+    if (props.activeStudents !== undefined) return props.activeStudents;
+    const activeFromChart = statusTotals().filter((x) => statusTone(x.name) === 'green');
+    if (activeFromChart.length > 0) return activeFromChart.reduce((s, x) => s + x.value, 0);
+    const activeFromDeep = (deep()?.students.byStatus ?? []).filter((x) => statusTone(x.name) === 'green');
+    if (activeFromDeep.length > 0) return activeFromDeep.reduce((s, x) => s + x.value, 0);
+    return totalStudentsCensus();
+  });
+
   const lecturerCount = createMemo(() => {
-    const fromHomebase = deep()?.lecturers.homebaseCount ?? 0;
-    const fromGroups = lecturerGroups().reduce((s, x) => s + x.value, 0);
-    return Math.max(fromHomebase, fromGroups);
+    if (props.homebaseLecturers !== undefined) return props.homebaseLecturers;
+    const d = deep();
+    if (d) return d.lecturers.homebaseCount;
+    return lecturerGroups().reduce((s, x) => s + x.value, 0);
   });
 
   const studentLecturerRatio = createMemo(() => {
     const l = lecturerCount();
-    const s = totalStudentsCensus();
+    const s = activeStudentsCount();
     return l > 0 && s > 0 ? Math.round((s / l) * 10) / 10 : null;
   });
 
@@ -1261,38 +1273,40 @@ export default function UnitAnalytics(props: {
         </Show>
 
         {/* Unit Identity & Metadata */}
-        <section class={`${card} px-5 py-3`}>
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-card-divider pb-3">
-            <div>
-              <h3 class="font-semibold text-foreground">{t('cd.unitIdentityTitle')}</h3>
-              <p class="text-xs text-muted-foreground-1">
-                {t('cd.code2')} <span class="font-mono font-medium text-foreground">{u().code || '-'}</span>
-              </p>
+        <Show when={!props.hideIdentity}>
+          <section class={`${card} px-5 py-3`}>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-card-divider pb-3">
+              <div>
+                <h3 class="font-semibold text-foreground">{t('cd.unitIdentityTitle')}</h3>
+                <p class="text-xs text-muted-foreground-1">
+                  {t('cd.code2')} <span class="font-mono font-medium text-foreground">{u().code || '-'}</span>
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <Show when={studentLecturerRatio() !== null}>
+                  <span class={['text-xs font-medium tabular-nums', ratioClass(studentLecturerRatio() as number)]}>
+                    {t('cd.ratioCaption', { ratio: dec1(studentLecturerRatio() as number) })}
+                  </span>
+                </Show>
+                <Badge variant={u().feeder_id ? 'success' : 'secondary'}>
+                  {t('cd.feederSync')}: {u().feeder_id ? t('cd.synced') : t('cd.notSynced')}
+                </Badge>
+                <Badge variant={u().is_active ? 'success' : 'secondary'}>
+                  {u().is_active ? t('cd.active') : t('cd.inactive')}
+                </Badge>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <Show when={studentLecturerRatio() !== null}>
-                <span class={['text-xs font-medium tabular-nums', ratioClass(studentLecturerRatio() as number)]}>
-                  {t('cd.ratioCaption', { ratio: dec1(studentLecturerRatio() as number) })}
-                </span>
-              </Show>
-              <Badge variant={u().feeder_id ? 'success' : 'secondary'}>
-                {t('cd.feederSync')}: {u().feeder_id ? t('cd.synced') : t('cd.notSynced')}
-              </Badge>
-              <Badge variant={u().is_active ? 'success' : 'secondary'}>
-                {u().is_active ? t('cd.active') : t('cd.inactive')}
-              </Badge>
-            </div>
-          </div>
-          <dl class="divide-y divide-card-divider">
-            <Field label={t('cd.institution')} value={u().institution?.name} />
-            <Field label={t('cd.unitType')} value={u().unit_type?.name} />
-            <Field label={t('cd.educationLevel')} value={u().education?.name} />
-            <Field label={t('cd.parentUnit')} value={u().parent?.name} />
-            <Field label={t('cd.lastSync')} value={u().sync_at ? formatDate(u().sync_at) : null} />
-            <Field label={t('cd.createdAt')} value={u().created_at ? formatDate(u().created_at) : null} />
-            <Field label={t('cd.updatedAt')} value={u().updated_at ? formatDate(u().updated_at) : null} />
-          </dl>
-        </section>
+            <dl class="divide-y divide-card-divider">
+              <Field label={t('cd.institution')} value={u().institution?.name} />
+              <Field label={t('cd.unitType')} value={u().unit_type?.name} />
+              <Field label={t('cd.educationLevel')} value={u().education?.name} />
+              <Field label={t('cd.parentUnit')} value={u().parent?.name} />
+              <Field label={t('cd.lastSync')} value={u().sync_at ? formatDate(u().sync_at) : null} />
+              <Field label={t('cd.createdAt')} value={u().created_at ? formatDate(u().created_at) : null} />
+              <Field label={t('cd.updatedAt')} value={u().updated_at ? formatDate(u().updated_at) : null} />
+            </dl>
+          </section>
+        </Show>
       </section>
     </div>
   );

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_IDEAL_LECTURER_STUDENT_RATIO,
   computeExecutiveInsights,
   enrollmentVsGpaSpec,
   facultyStudentsVsGpaSpec,
   gpaTierDistribution,
   groupProgramsByEducation,
   groupProgramsByFaculty,
+  isIdealLecturerStudentRatio,
   programCoursesCreditsSpec,
   programRatioSpec,
   programResourcesSpec,
@@ -116,6 +118,18 @@ describe('seriesTotals & gpaTierDistribution & computeExecutiveInsights', () => 
     expect(insights.avgCreditsPerCourse).toBe(2.6);
     expect(insights.activeRatePct).toBe(75);
     expect(insights.feederSyncPct).toBe(50);
+
+    // When activeStudents differs from total students, highestRatioProgram reports activeStudents
+    const activeInsights = computeExecutiveInsights(
+      [makeProgram({ id: 'p5', name: 'Teknik Keselamatan', students: 465, activeStudents: 210, lecturers: 10, studentLecturerRatio: 21 })],
+      { programs: 1, active: 1, feederSynced: 1, students: 465, courses: 60, credits: 144 },
+    );
+    expect(activeInsights.highestRatioProgram).toEqual({
+      name: 'Teknik Keselamatan',
+      ratio: 21,
+      students: 210,
+      lecturers: 10,
+    });
   });
 });
 
@@ -169,7 +183,11 @@ describe('ChartSpec builders', () => {
     const ratio = programRatioSpec(SAMPLE, 'Ratio');
     expect(ratio?.labels).toEqual(['Sistem Informasi', 'Manajemen', 'Informatika']);
     expect(ratio?.datasets[0].data).toEqual([40, 30, 20]);
+    expect(ratio?.datasets[0].colors).toEqual(['#ef4444', '#10b981', '#10b981']);
     expect(ratio?.format?.(40)).toBe('1 : 40');
+    expect(MAX_IDEAL_LECTURER_STUDENT_RATIO).toBe(30);
+    expect(isIdealLecturerStudentRatio(30)).toBe(true);
+    expect(isIdealLecturerStudentRatio(30.1)).toBe(false);
 
     const cc = programCoursesCreditsSpec(SAMPLE, 'Courses', 'Credits', fmt);
     expect(cc?.datasets).toHaveLength(2);

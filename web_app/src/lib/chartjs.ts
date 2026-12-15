@@ -19,6 +19,8 @@ export interface SpecDataset {
   label: string;
   data: (number | null)[];
   color?: string;
+  /** Optional per-datum bar colors (e.g. threshold highlighting). */
+  colors?: string[];
   /** Mixed charts: draw this dataset as a line over bars. */
   type?: 'line' | 'bar';
   /** `y1` puts it on a secondary axis on the right (e.g. GPA over student counts). */
@@ -146,7 +148,12 @@ export function buildConfig(spec: ChartSpec, theme: ChartTheme = DEFAULT_THEME, 
           fill: d.fill ?? false,
           spanGaps: true,
         }
-      : { ...base, backgroundColor: withAlpha(color, 0.85), borderRadius: 2, maxBarThickness: horizontal ? 22 : 40 };
+      : {
+          ...base,
+          backgroundColor: d.colors ? d.colors.map((c) => withAlpha(c, 0.85)) : withAlpha(color, 0.85),
+          borderRadius: 2,
+          maxBarThickness: horizontal ? 22 : 40,
+        };
   });
 
   return {

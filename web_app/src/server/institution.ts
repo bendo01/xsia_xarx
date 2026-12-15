@@ -8,13 +8,14 @@ import { loadScheduleNames } from './crud';
 import { isUuid } from '../lib/validation';
 import { SORTS, loadUnitDashboard, teachUnit, type StudentFilter } from './unit';
 import { withData, meanLine, sumLines, sumSlices, totalsPerCategory, trimTrailingEmpty } from '../lib/analytics';
+import { statusTone } from '../lib/status-tone';
 import {
   pickStratifiedSample,
   summarizeIndividualDemographics,
   summarizeUnitStudents,
   type IndividualDemographicsSummary,
 } from '../lib/unit-analytics';
-import { lineFromOption, rowsFromDataset, slicesFromOption } from '../lib/unit-dashboard';
+import { lineFromOption, rowsFromDataset, slicesFromOption, type LineData } from '../lib/unit-dashboard';
 
 type Raw = Record<string, any>;
 
@@ -474,33 +475,131 @@ const prevPositive = (values: number[]) => {
   return pos.length > 1 ? pos[pos.length - 2] : null;
 };
 
+/** True when a lecturer status label explicitly marks a lecturer as no longer active/teaching. */
+export function isInactiveLecturerStatus(name: unknown): boolean {
+  const n = String(name ?? '').toLowerCase().trim();
+  if (!n) return false;
+  return /non[\s-]*aktif|tidak\s+aktif|inactive|keluar|pensiun|meninggal|wafat|berhenti|diberhentikan|resign|putus/.test(n);
+}
+
+/** Counts unique active homebase lecturers belonging to a study program unit. */
+export function countActiveHomebaseLecturers(
+  homebases: Raw[],
+  unitId: string,
+  inactiveStatusIds: ReadonlySet<string> = new Set(),
+): number {
+  const seen = new Set<string>();
+  for (const h of homebases) {
+    if (!h || typeof h !== 'object') continue;
+    if (h.unit_id && String(h.unit_id) !== unitId) continue;
+    const statusId = String(h.status_id ?? h.lecturer?.status_id ?? '');
+    if (statusId && inactiveStatusIds.has(statusId)) continue;
+    const statusName = h.status_name ?? h.status?.name ?? h.lecturer?.status?.name;
+    if (statusName && isInactiveLecturerStatus(statusName)) continue;
+    const lid = String(h.lecturer_id ?? h.lecturer?.id ?? h.id ?? '');
+    if (lid) seen.add(lid);
+  }
+  return seen.size;
+}
+
+/** Sums active-status series from a unit's `student_academic_year_chart`, or null if no active series exists. */
+export function sumActiveStudentsFromTrend(line: LineData | null): number | null {
+  if (!line) return null;
+  const activeSeries = line.series.filter((s) => statusTone(s.name) === 'green');
+  if (activeSeries.length === 0) return null;
+  return activeSeries.reduce(
+    (sum, s) => sum + s.values.reduce((acc, v) => acc + (v > 0 ? v : 0), 0),
+    0,
+  );
+}
+
+async function loadUnitHomebaseLecturers(unitId: string, inactiveStatusIds: ReadonlySet<string>): Promise<number> {
+  try {
+    const first = await apiPaginated<Raw>('academic/lecturer/transaction/homebases', {
+      page: 1,
+      per_page: 500,
+      unit_id: unitId,
+    });
+    const extraPages = Math.min(first.pagination.total_page, 5);
+    const rest =
+      extraPages > 1
+        ? await Promise.all(
+            Array.from({ length: extraPages - 1 }, (_, i) =>
+              apiPaginated<Raw>('academic/lecturer/transaction/homebases', {
+                page: i + 2,
+                per_page: 500,
+                unit_id: unitId,
+              })
+                .then((r) => r.data)
+                .catch(() => [] as Raw[]),
+            ),
+          )
+        : [];
+    return countActiveHomebaseLecturers([...first.data, ...rest.flat()], unitId, inactiveStatusIds);
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * The executive view of the institution: every study program's own dashboard rolled up into totals,
  * trends and distributions, plus one row per program for the comparison charts and table. A program
  * whose dashboard cannot be read still gets a row (marked not loaded) and is counted in `failed`.
  */
 export async function loadInstitutionAnalytics(institutionId: string, scope: string) {
-  const programs = await loadInstitutionPrograms(institutionId);
+  const [programs, studentStatuses, lecturerStatuses] = await Promise.all([
+    loadInstitutionPrograms(institutionId),
+    apiPaginated<Raw>('academic/student/reference/statuses', { page: 1, per_page: 100 }).then((r) => r.data).catch(() => [] as Raw[]),
+    apiPaginated<Raw>('academic/lecturer/reference/statuses', { page: 1, per_page: 100 }).then((r) => r.data).catch(() => [] as Raw[]),
+  ]);
+
+  const activeStudentStatusIds = studentStatuses
+    .filter((st) => statusTone(String(st.name ?? '')) === 'green' && st.id)
+    .map((st) => String(st.id));
+  const inactiveLecturerStatusIds = new Set(
+    lecturerStatuses
+      .filter((st) => isInactiveLecturerStatus(st.name) && st.id)
+      .map((st) => String(st.id)),
+  );
+
   const rows = await inBatches(programs, 4, async (p) => {
-    const [{ data: d, failed }, headcount] = await Promise.all([
+    const [{ data: d, failed }, headcount, activeHeadcount, lecturers] = await Promise.all([
       cachedDashboard(scope, p.id),
-      apiPaginated<Raw>('academic/student/master/students', { page: 1, per_page: 1, institution_id: institutionId, unit_id: p.id }).then((r) => r.pagination.total_data).catch(() => 0),
+      apiPaginated<Raw>('academic/student/master/students', { page: 1, per_page: 1, institution_id: institutionId, unit_id: p.id })
+        .then((r) => r.pagination.total_data)
+        .catch(() => 0),
+      activeStudentStatusIds.length > 0
+        ? apiPaginated<Raw>('academic/student/master/students', {
+            page: 1,
+            per_page: 1,
+            institution_id: institutionId,
+            unit_id: p.id,
+            status_ids: activeStudentStatusIds.join(','),
+          })
+            .then((r) => r.pagination.total_data)
+            .catch(() => null)
+        : Promise.resolve(null),
+      loadUnitHomebaseLecturers(p.id, inactiveLecturerStatusIds),
     ]);
-    return { p, d, headcount, failed };
+    return { p, d, headcount, activeHeadcount, lecturers, failed };
   });
-  const ok = rows.filter((r): r is { p: Program; d: Raw; headcount: number; failed: boolean } => r.d !== null);
+  const ok = rows.filter(
+    (r): r is { p: Program; d: Raw; headcount: number; activeHeadcount: number | null; lecturers: number; failed: boolean } =>
+      r.d !== null,
+  );
   const lines = (key: string) => ok.map((r) => lineFromOption(r.d[key]));
 
-  const perProgram = rows.map(({ p, d, headcount }) => {
+  const perProgram = rows.map(({ p, d, headcount, activeHeadcount, lecturers }) => {
     const sl = d ? trimTrailingEmpty(lineFromOption(d.student_academic_year_chart)) : null;
     const gl = d ? trimTrailingEmpty(lineFromOption(d.average_gpa_trend)) : null;
     const periods = totalsPerCategory(sl).filter((v) => v > 0);
-    const lecturers = d ? slicesFromOption(d.lecturer_academic_group_distribution).reduce((a, b) => a + b.value, 0) : 0;
+    const activeStudents = activeHeadcount ?? sumActiveStudentsFromTrend(sl) ?? headcount;
     const gpaValues = gl?.series[0]?.values ?? [];
     return {
       ...p,
       loaded: d !== null,
       students: headcount,
+      activeStudents,
       latestStudents: periods.at(-1) ?? 0,
       courses: Number(d?.matakuliah?.total_matakuliah) || 0,
       credits: Number(d?.matakuliah?.total_credit) || 0,
@@ -509,11 +608,12 @@ export async function loadInstitutionAnalytics(institutionId: string, scope: str
       gpa: gl ? lastPositive(gpaValues) : null,
       gpaPrev: gl ? prevPositive(gpaValues) : null,
       lecturers,
-      studentLecturerRatio: lecturers > 0 ? Math.round((headcount / lecturers) * 10) / 10 : null,
+      studentLecturerRatio: lecturers > 0 && activeStudents > 0 ? Math.round((activeStudents / lecturers) * 10) / 10 : null,
     };
   });
 
   const totalStudents = perProgram.reduce((acc, r) => acc + r.students, 0);
+  const totalActiveStudents = perProgram.reduce((acc, r) => acc + r.activeStudents, 0);
   const totalLecturers = perProgram.reduce((acc, r) => acc + r.lecturers, 0);
   const gpas = perProgram.map((r) => r.gpa).filter((g): g is number => g !== null);
   const unweightedGpa = gpas.length ? gpas.reduce((a, b) => a + b, 0) / gpas.length : null;
@@ -529,12 +629,14 @@ export async function loadInstitutionAnalytics(institutionId: string, scope: str
       active: perProgram.filter((r) => r.active).length,
       feederSynced: perProgram.filter((r) => r.feederSynced).length,
       students: totalStudents,
+      activeStudents: totalActiveStudents,
       courses: perProgram.reduce((acc, r) => acc + r.courses, 0),
       credits: perProgram.reduce((acc, r) => acc + r.credits, 0),
       curricula: perProgram.reduce((acc, r) => acc + r.curricula, 0),
       staff: perProgram.reduce((acc, r) => acc + r.staff, 0),
       lecturers: totalLecturers,
-      studentLecturerRatio: totalLecturers > 0 ? Math.round((totalStudents / totalLecturers) * 10) / 10 : null,
+      studentLecturerRatio:
+        totalLecturers > 0 && totalActiveStudents > 0 ? Math.round((totalActiveStudents / totalLecturers) * 10) / 10 : null,
       gpa: unweightedGpa,
       weightedGpa,
     },

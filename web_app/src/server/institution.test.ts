@@ -9,9 +9,12 @@ vi.mock('./api', () => apiMocks);
 
 import type { AuthState } from './auth';
 import {
+  countActiveHomebaseLecturers,
+  isInactiveLecturerStatus,
   isStudyProgram,
   isStudyProgramType,
   loadInstitutionActivityDetail,
+  loadInstitutionAnalytics,
   loadInstitutionClassCodeDetail,
   loadInstitutionCourseDetail,
   loadInstitutionCurriculumDetail,
@@ -22,6 +25,7 @@ import {
   resetInstitutionDemographicsCache,
   resetUnitOptionsCache,
   resolveMyInstitution,
+  sumActiveStudentsFromTrend,
 } from './institution';
 
 const MINE = '11111111-1111-4111-8111-111111111111';
@@ -455,5 +459,125 @@ describe('loadInstitutionPrograms deduplication and caching', () => {
     expect(programs1).toEqual(programs2);
     expect(options).toEqual([{ id: UNIT, name: 'Prodi A' }]);
     expect(apiMocks.apiPaginated).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('loadInstitutionAnalytics lecturer-to-student ratio', () => {
+  it('computes ratio from active students and unique active homebase lecturers (not staff academic groups)', async () => {
+    const ST_ACTIVE = 'st-active';
+    const ST_GRAD = 'st-grad';
+    const LEC_ACTIVE = 'lec-active';
+    const LEC_RETIRED = 'lec-retired';
+
+    apiMocks.apiPaginated.mockImplementation(async (path: string, q: Record<string, any> = {}) => {
+      if (path === 'institution/master/units') {
+        return {
+          data: [{ id: UNIT, name: 'Teknik Keselamatan', code: 'TK', institution_id: MINE, unit_type: { code: 5 } }],
+          pagination: { page: 1, per_page: 200, total_page: 1, total_data: 1 },
+        };
+      }
+      if (path === 'academic/student/reference/statuses') {
+        return {
+          data: [
+            { id: ST_ACTIVE, name: 'Aktif' },
+            { id: ST_GRAD, name: 'Lulus' },
+            { id: 'st-inactive', name: 'Non-Aktif' },
+          ],
+          pagination: { page: 1, per_page: 100, total_page: 1, total_data: 3 },
+        };
+      }
+      if (path === 'academic/lecturer/reference/statuses') {
+        return {
+          data: [
+            { id: LEC_ACTIVE, name: 'Aktif' },
+            { id: LEC_RETIRED, name: 'Pensiun' },
+          ],
+          pagination: { page: 1, per_page: 100, total_page: 1, total_data: 2 },
+        };
+      }
+      if (path === 'academic/student/master/students') {
+        // 465 total students across all cohorts, but only 210 currently Aktif
+        const total = q.status_ids === ST_ACTIVE ? 210 : 465;
+        return { data: [], pagination: { page: 1, per_page: 1, total_page: total, total_data: total } };
+      }
+      if (path === 'academic/lecturer/transaction/homebases') {
+        // 10 unique active homebase lecturers (1 duplicate + 1 retired + 1 foreign unit filtered out)
+        const activeRows = Array.from({ length: 10 }, (_, i) => ({
+          id: `hb-${i}`,
+          lecturer_id: `lec-${i}`,
+          unit_id: UNIT,
+          status_id: LEC_ACTIVE,
+        }));
+        return {
+          data: [
+            ...activeRows,
+            { id: 'hb-dup', lecturer_id: 'lec-0', unit_id: UNIT, status_id: LEC_ACTIVE },
+            { id: 'hb-ret', lecturer_id: 'lec-ret', unit_id: UNIT, status_id: LEC_RETIRED },
+            { id: 'hb-other', lecturer_id: 'lec-other', unit_id: OTHER, status_id: LEC_ACTIVE },
+          ],
+          pagination: { page: 1, per_page: 500, total_page: 1, total_data: 13 },
+        };
+      }
+      return { data: [], pagination: { page: 1, per_page: 20, total_page: 1, total_data: 0 } };
+    });
+
+    apiMocks.apiFetch.mockImplementation(async (path: string) => {
+      if (path === `institution/master/units/${UNIT}/dashboard`) {
+        return {
+          id: UNIT,
+          name: 'Teknik Keselamatan',
+          institution: { name: 'Institut Nusantara' },
+          // Only 1 staff member has an academic_group record — must NOT be used as lecturer count
+          lecturer_academic_group_distribution: { series: [{ data: [{ name: 'Lektor', value: 1 }] }] },
+        };
+      }
+      return null;
+    });
+
+    const analytics = await loadInstitutionAnalytics(MINE, 'role-rectorat');
+    expect(analytics.programs).toHaveLength(1);
+    const tk = analytics.programs[0];
+    expect(tk.students).toBe(465);
+    expect(tk.activeStudents).toBe(210);
+    expect(tk.lecturers).toBe(10);
+    expect(tk.studentLecturerRatio).toBe(21);
+    expect(analytics.totals.students).toBe(465);
+    expect(analytics.totals.activeStudents).toBe(210);
+    expect(analytics.totals.lecturers).toBe(10);
+    expect(analytics.totals.studentLecturerRatio).toBe(21);
+  });
+
+  it('helper functions classify inactive lecturer statuses, deduplicate homebases, and sum active trend series', () => {
+    expect(isInactiveLecturerStatus('Aktif')).toBe(false);
+    expect(isInactiveLecturerStatus('Tugas Belajar')).toBe(false);
+    expect(isInactiveLecturerStatus('Non-Aktif')).toBe(true);
+    expect(isInactiveLecturerStatus('Tidak Aktif')).toBe(true);
+    expect(isInactiveLecturerStatus('Pensiun')).toBe(true);
+    expect(isInactiveLecturerStatus('Keluar')).toBe(true);
+
+    expect(
+      countActiveHomebaseLecturers(
+        [
+          { lecturer_id: 'l1', unit_id: UNIT, status_id: 'ok' },
+          { lecturer_id: 'l1', unit_id: UNIT, status_id: 'ok' },
+          { lecturer_id: 'l2', unit_id: UNIT, status_id: 'bad' },
+          { lecturer_id: 'l3', unit_id: UNIT, status_name: 'Non-Aktif' },
+          { lecturer_id: 'l4', unit_id: OTHER, status_id: 'ok' },
+        ],
+        UNIT,
+        new Set(['bad']),
+      ),
+    ).toBe(1);
+
+    expect(
+      sumActiveStudentsFromTrend({
+        categories: ['20221', '20231'],
+        series: [
+          { name: 'Aktif', values: [100, 110] },
+          { name: 'Lulus', values: [200, 55] },
+          { name: 'Non-Aktif', values: [10, 5] },
+        ],
+      }),
+    ).toBe(210);
   });
 });

@@ -8,6 +8,7 @@ import {
   computeExecutiveInsights,
   enrollmentVsGpaSpec,
   gpaTierDistribution,
+  isIdealLecturerStudentRatio,
   programCoursesCreditsSpec,
   programRatioSpec,
   programResourcesSpec,
@@ -44,11 +45,9 @@ const gpaClass = (g: number) =>
       : 'text-red-600 dark:text-red-400';
 
 const ratioClass = (r: number) =>
-  r <= 30
+  isIdealLecturerStudentRatio(r)
     ? 'text-emerald-600 dark:text-emerald-400'
-    : r <= 45
-      ? 'text-amber-600 dark:text-amber-400'
-      : 'text-red-600 dark:text-red-400';
+    : 'text-red-600 dark:text-red-400';
 
 const dec = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dec1 = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -327,7 +326,11 @@ export default function InstitutionDashboard(props: {
           <Kpi
             label={t('cd.kpiLecturers')}
             value={formatNumber(d().totals.lecturers)}
-            caption={d().totals.studentLecturerRatio !== null ? `${t('rt.ratioShort')} 1 : ${dec1(d().totals.studentLecturerRatio as number)}` : undefined}
+            caption={
+              d().totals.studentLecturerRatio !== null
+                ? `${t('rt.ratioShort')} 1 : ${dec1(d().totals.studentLecturerRatio as number)} (${t('rt.ratioStandard')})`
+                : undefined
+            }
           />
           <Kpi
             label={t('rt.totalMatakuliah')}
@@ -378,7 +381,10 @@ export default function InstitutionDashboard(props: {
                   label={t('rt.insightHighestRatio')}
                   title={item().name}
                   metric={`1 : ${dec1(item().ratio)}`}
-                  caption={`${formatNumber(item().students)} / ${formatNumber(item().lecturers)}`}
+                  caption={t('rt.ratioCountCaption', {
+                    lecturers: formatNumber(item().lecturers),
+                    students: formatNumber(item().students),
+                  })}
                   metricClass={ratioClass(item().ratio)}
                 />
               )}
@@ -795,7 +801,12 @@ export default function InstitutionDashboard(props: {
                       <TableCell class="text-end tabular-nums" label={t('rt.dosen')}>{p.loaded ? formatNumber(p.lecturers) : '-'}</TableCell>
                       <TableCell class="text-end tabular-nums" label={t('rt.ratioShort')}>
                         <Show when={p.studentLecturerRatio !== null} fallback="-">
-                          <span class={['font-medium', ratioClass(p.studentLecturerRatio as number)]}>1:{dec1(p.studentLecturerRatio as number)}</span>
+                          <span
+                            class={['font-medium', ratioClass(p.studentLecturerRatio as number)]}
+                            title={`${t('rt.ratioCountCaption', { lecturers: formatNumber(p.lecturers), students: formatNumber(p.activeStudents ?? p.students) })} (${t('rt.ratioStandard')})`}
+                          >
+                            1:{dec1(p.studentLecturerRatio as number)}
+                          </span>
                         </Show>
                       </TableCell>
                       <TableCell class="text-end tabular-nums" label={t('rt.mk')}>{p.loaded ? formatNumber(p.courses) : '-'}</TableCell>
