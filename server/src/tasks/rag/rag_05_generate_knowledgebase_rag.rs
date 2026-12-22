@@ -13,6 +13,7 @@ use crate::services::ai::embedding::EMBEDDING_MODEL;
 use crate::services::ai::ingest::ingest_pdf;
 use crate::services::ai::{EmbeddingService, docling, knowledge};
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 pub struct GenerateKnowledgebaseTask;
 
@@ -27,13 +28,22 @@ impl Task for GenerateKnowledgebaseTask {
     }
 
     async fn run(&self, db: &DatabaseConnection, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let arg = |key: &str| args.iter().find_map(|a| a.strip_prefix(key));
         let only = arg("--only=").map(str::to_lowercase);
         let limit = arg("--limit=").and_then(|n| n.parse::<usize>().ok());
         let force = args.iter().any(|a| a == "--force");
 
         if args.iter().any(|a| a == "--reembed") {
-            return reembed_chunks(db).await;
+            return reembed_chunks(db, reporter).await;
         }
 
         if !docling::is_available().await {
@@ -52,9 +62,11 @@ impl Task for GenerateKnowledgebaseTask {
         if let Some(limit) = limit {
             rows.truncate(limit);
         }
-        println!("==> {} knowledge archive(s)", rows.len());
+        let total = rows.len();
+        println!("==> {total} knowledge archive(s)");
+        reporter.info(Some("scan"), Some(0), format!("Found {total} knowledge archive(s)"));
 
-        let pb = ProgressBar::new(rows.len() as u64);
+        let pb = ProgressBar::new(total as u64);
         pb.set_style(
             ProgressStyle::with_template("{bar:40.cyan/blue} {pos}/{len} [{elapsed_precise}<{eta_precise}] {msg}")
                 .unwrap()
@@ -62,20 +74,49 @@ impl Task for GenerateKnowledgebaseTask {
         );
 
         let (mut done, mut skipped, mut failed) = (0, 0, 0);
-        for archive in &rows {
+        for (i, archive) in rows.iter().enumerate() {
+            let pct_start = ((i * 100) / total.max(1)).min(99) as u8;
+            let pct_end = (((i + 1) * 100) / total.max(1)).min(99) as u8;
             pb.set_message(archive.name.clone());
+            reporter.info(Some("embed"), Some(pct_start), format!("[{}/{}] {}", i + 1, total, archive.name));
             match embed_archive(db, archive, force, &pb).await {
-                Ok(true) => done += 1,
-                Ok(false) => skipped += 1,
+                Ok(true) => {
+                    done += 1;
+                    reporter.stage_done(
+                        "embed",
+                        pct_end,
+                        format!("[{}/{}] {} embedded", i + 1, total, archive.name),
+                        Some(serde_json::json!({ "archive": archive.name, "status": "embedded", "done": done, "skipped": skipped, "failed": failed })),
+                    );
+                }
+                Ok(false) => {
+                    skipped += 1;
+                    reporter.stage_done(
+                        "embed",
+                        pct_end,
+                        format!("[{}/{}] {} skipped", i + 1, total, archive.name),
+                        Some(serde_json::json!({ "archive": archive.name, "status": "skipped", "done": done, "skipped": skipped, "failed": failed })),
+                    );
+                }
                 Err(e) => {
                     pb.println(format!("{}: FAILED: {e:#}", archive.name));
                     failed += 1;
+                    reporter.stage_done(
+                        "embed",
+                        pct_end,
+                        format!("[{}/{}] {} failed: {e:#}", i + 1, total, archive.name),
+                        Some(serde_json::json!({ "archive": archive.name, "status": "failed", "done": done, "skipped": skipped, "failed": failed })),
+                    );
                 }
             }
             pb.inc(1);
         }
         pb.finish_and_clear();
         println!("==> embedded {done}, skipped {skipped}, failed {failed}");
+        reporter.complete(
+            format!("Embedded {done}, skipped {skipped}, failed {failed}"),
+            Some(serde_json::json!({ "done": done, "skipped": skipped, "failed": failed })),
+        );
         Ok(())
     }
 }
@@ -130,7 +171,7 @@ struct StaleChunk {
 
 /// Recomputes the vector of every chunk that has none, or that was embedded by another model, from the
 /// stored `content`. Needs no PDF, so it is much faster than `--force`, and it can be stopped and resumed.
-async fn reembed_chunks(db: &DatabaseConnection) -> Result<(), Box<dyn std::error::Error>> {
+async fn reembed_chunks(db: &DatabaseConnection, reporter: &TaskProgress) -> Result<(), Box<dyn std::error::Error>> {
     let backend = db.get_database_backend();
     let stale = "deleted_at IS NULL AND (embedding IS NULL OR metadata->>'embedding_model' IS DISTINCT FROM $1)";
 
@@ -147,6 +188,7 @@ async fn reembed_chunks(db: &DatabaseConnection) -> Result<(), Box<dyn std::erro
     .await?
     .map_or(0, |t| t.n);
     println!("==> {total} chunk(s) to embed with {EMBEDDING_MODEL}");
+    reporter.info(Some("reembed"), Some(0), format!("{total} chunk(s) to re-embed with {EMBEDDING_MODEL}"));
 
     let pb = ProgressBar::new(total as u64);
     pb.set_style(
@@ -155,6 +197,7 @@ async fn reembed_chunks(db: &DatabaseConnection) -> Result<(), Box<dyn std::erro
             .progress_chars("=>-"),
     );
 
+    let mut processed = 0i64;
     loop {
         let batch = StaleChunk::find_by_statement(Statement::from_sql_and_values(
             backend,
@@ -183,8 +226,15 @@ async fn reembed_chunks(db: &DatabaseConnection) -> Result<(), Box<dyn std::erro
             .await?;
         }
         pb.inc(batch.len() as u64);
+        processed += batch.len() as i64;
+        let pct = if total > 0 { ((processed * 100) / total).min(99) as u8 } else { 99 };
+        reporter.info(Some("reembed"), Some(pct), format!("Re-embedded {processed}/{total} chunks"));
     }
     pb.finish_and_clear();
     println!("==> done");
+    reporter.complete(
+        format!("Re-embedded {processed} chunk(s)"),
+        Some(serde_json::json!({ "processed": processed, "total": total })),
+    );
     Ok(())
 }

@@ -662,7 +662,9 @@ cargo run -- task
 | `SyncNilaiPerkuliahanKelasToDetailActivities` | Upsert detail_nilai_perkuliahan_kelas to academic_student_campaign.detail_activities grades (Step 20) | `cargo run -- task SyncNilaiPerkuliahanKelasToDetailActivities` |
 | `SyncBiodataMahasiswaToContactDetails` | Upsert biodata_mahasiswa to contact_master phones, emails, and residences (Step 21) | `cargo run -- task SyncBiodataMahasiswaToContactDetails` |
 | `SyncBiodataDosenToContactDetails` | Upsert biodata_dosen to contact_master phones, emails, and residences (Step 22) | `cargo run -- task SyncBiodataDosenToContactDetails` |
+| `SyncBiodataMahasiswaFamilyCard` | Upsert biodata_mahasiswa parent data (ayah, ibu, wali) to person_master.individuals, family_cards, family_card_members (Step 23, deduplicated) | `cargo run -- task SyncBiodataMahasiswaFamilyCard` |
 | `utility:cleanup-student-detail-activity` | Soft-deletes duplicate detail_activities rows (same activity_id + course_id), keeping the best one, and rows whose course no longer exists (even if they have a mark) | `cargo run -- task utility:cleanup-student-detail-activity --dry-run` |
+| `utility:cleanup-student-parents` | Soft-deletes duplicate student family_cards, duplicate family_card_members (same student + relative type), and orphaned NONIK-* parent individuals | `cargo run -- task utility:cleanup-student-parents --dry-run` |
 | `utility:feeder-add-credential` | Prompts for Feeder username, password, institution code and URL, then stores the credential (password encrypted) | `cargo run -- task utility:feeder-add-credential` |
 | `utility:generate-env` | Creates `.env` with every key the server reads (secrets generated), or adds only the missing keys to an existing one. Needs no database | `cargo run -- task utility:generate-env` |
 | `utility:generate-permission-from-client` | Grants each position type the permissions its client area (`client/src/routes/<area>`) requests | `cargo run -- task utility:generate-permission-from-client --dry-run` |
@@ -1011,6 +1013,31 @@ cargo run -- task utility:cleanup-student-detail-activity
 | `--dry-run` | Show what would be deleted without writing to the database |
 
 A spinner runs while the task queries the database, and a progress bar tracks the deletes, which are committed in transactions of 200 rows.
+
+##### 🧹 Clean Up Student Parents (`utility:cleanup-student-parents`)
+
+Soft-deletes duplicate student parent records created in `person_master` in three phases. It sets `deleted_at` and never removes rows outright.
+
+```bash
+cd server
+
+# 1. Preview what will be soft-deleted (no DB changes)
+cargo run -- task utility:cleanup-student-parents --dry-run
+
+# 2. Apply cleanup
+cargo run -- task utility:cleanup-student-parents
+
+# 3. Re-run parent sync safely
+cargo run -- task SyncBiodataMahasiswaFamilyCard
+```
+
+1. **Duplicate `family_cards`.** Keeps one active card per `individual_id` (prefers a non-default card code over `0000000000000000`, then most active members, then newest), repoints active members from duplicate cards to the kept card, and soft-deletes the extras.
+2. **Duplicate `family_card_members`.** Keeps one active member per `(individual_id, relative_type_id)` (prefers an active individual, real NIK over `NONIK-*`, active card, then newest), and soft-deletes the extras.
+3. **Orphaned `NONIK-*` parents.** Soft-deletes active `NONIK-*` individuals released in phase 2 only if they are no longer referenced by any active `family_card_members`, `family_cards`, `students`, `lecturers`, `employees`, `users`, or `candidates` row.
+
+| Flag | Effect |
+|---|---|
+| `--dry-run` | Show what would be soft-deleted without writing to the database |
 
 ##### 📥 Feeder Master Data Estimation Orchestrator (`EstimateGetAllMasterData`)
 

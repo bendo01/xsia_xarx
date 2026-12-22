@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use crate::services::compliance::anomaly::{self, EnsembleConfig, Inputs, loaders, rules::RuleConfig};
 use crate::services::compliance::rag::evidence;
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 pub struct DetectComplianceAnomaliesTask;
 
@@ -20,6 +21,15 @@ impl Task for DetectComplianceAnomaliesTask {
     }
 
     async fn run(&self, db: &DatabaseConnection, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let arg = |key: &str| args.iter().find_map(|a| a.strip_prefix(key));
         let top: f64 = arg("--top=").and_then(|v| v.parse().ok()).unwrap_or(0.02);
         let mut cfg = EnsembleConfig::default();
@@ -33,6 +43,7 @@ impl Task for DetectComplianceAnomaliesTask {
         }
         let samples: usize = arg("--samples=").and_then(|v| v.parse().ok()).unwrap_or(5);
 
+        reporter.info(Some("load"), Some(10), "Loading feeder_master inputs...");
         let inputs = Inputs {
             loads: loaders::lecturer_loads(db).await?,
             classes: loaders::class_enrolments(db).await?,
@@ -46,6 +57,7 @@ impl Task for DetectComplianceAnomaliesTask {
             inputs.students.len(),
             inputs.student_terms.len()
         );
+        reporter.info(Some("detect"), Some(30), "Running rules + soft-voting anomaly detection...");
 
         let detections = anomaly::detect(&inputs, &RuleConfig::default(), &cfg, top, 42);
 
@@ -61,11 +73,17 @@ impl Task for DetectComplianceAnomaliesTask {
                 println!("  {} score={:.3} {} {}", d.entity_id, d.score, d.severity.as_str(), d.evidence);
             }
         }
+        let mut saved_run_id = None;
+        let mut saved_count = 0usize;
         if args.iter().any(|a| a == "--save") {
+            reporter.info(Some("save"), Some(65), format!("Saving {} detection(s)...", detections.len()));
             let (run_id, saved) = anomaly::store::save(db, &detections, &cfg, top, 42, !args.iter().any(|a| a == "--no-embed")).await?;
             println!("\n==> Saved {saved} anomalies to compliance.anomaly_events (run {run_id})");
+            saved_run_id = Some(run_id);
+            saved_count = saved;
         }
         if args.iter().any(|a| a == "--cite") {
+            reporter.info(Some("cite"), Some(88), "Looking up governing regulations...");
             println!("\n==> Governing regulations");
             let mut seen = std::collections::HashSet::new();
             for d in detections.iter().filter(|d| d.rule_code.is_some_and(|c| seen.insert(c))) {
@@ -80,6 +98,14 @@ impl Task for DetectComplianceAnomaliesTask {
                 }
             }
         }
+        reporter.complete(
+            format!("Detected {} anomaly event(s)", detections.len()),
+            Some(serde_json::json!({
+                "detections": detections.len(),
+                "saved": saved_count,
+                "run_id": saved_run_id,
+            })),
+        );
         Ok(())
     }
 }

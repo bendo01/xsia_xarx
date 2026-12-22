@@ -69,10 +69,12 @@ struct ParentInput<'a> {
 #[derive(Default)]
 struct Counters {
     cards_inserted: u64,
+    cards_deduped: u64,
     parents_inserted: u64,
     parents_updated: u64,
     members_inserted: u64,
     members_updated: u64,
+    members_deduped: u64,
     skipped: u64,
 }
 
@@ -113,21 +115,49 @@ async fn upsert_parent(
         return Ok(None);
     };
     let now = chrono::Local::now().naive_local();
+    let now_tz = chrono::Utc::now().fixed_offset();
     let nik = valid_nik(input.nik);
 
-    // Locate an existing individual: by NIK, otherwise the card's current
-    // member of the same relative type.
+    // Locate an existing individual: by NIK, otherwise the student's current
+    // active member of the same relative type (across all cards for this student).
     let mut existing: Option<PersonIndividual::Model> =
         nik.as_ref().and_then(|n| refs.individuals_by_nik.get(n).cloned());
-    let existing_member = PersonFamilyCardMember::Entity::find()
-        .filter(PersonFamilyCardMember::Column::FamilyCardId.eq(card_id))
+    let mut existing_members = PersonFamilyCardMember::Entity::find()
+        .filter(
+            sea_orm::Condition::any()
+                .add(PersonFamilyCardMember::Column::FamilyCardId.eq(card_id))
+                .add(PersonFamilyCardMember::Column::IndividualId.eq(student.id)),
+        )
         .filter(PersonFamilyCardMember::Column::RelativeTypeId.eq(relative_type_id))
         .filter(PersonFamilyCardMember::Column::DeletedAt.is_null())
-        .one(txn)
+        .order_by_desc(PersonFamilyCardMember::Column::UpdatedAt)
+        .order_by_desc(PersonFamilyCardMember::Column::CreatedAt)
+        .order_by_desc(PersonFamilyCardMember::Column::Id)
+        .all(txn)
         .await?;
+    // Prefer a member already attached to the canonical card if present.
+    if let Some(pos) = existing_members.iter().position(|m| m.family_card_id == card_id) {
+        existing_members.swap(0, pos);
+    }
+    let existing_member = if existing_members.is_empty() {
+        None
+    } else {
+        Some(existing_members.remove(0))
+    };
+    // Soft-delete any duplicate active members for the same (student, relative_type).
+    for dup in existing_members {
+        let mut active = dup.into_active_model();
+        active.deleted_at = Set(Some(now_tz));
+        active.updated_at = Set(Some(now));
+        active.update(txn).await?;
+        counters.members_deduped += 1;
+    }
     if existing.is_none() && nik.is_none() {
         if let Some(ref m) = existing_member {
-            existing = PersonIndividual::Entity::find_by_id(m.relative_id).one(txn).await?;
+            existing = PersonIndividual::Entity::find_by_id(m.relative_id)
+                .filter(PersonIndividual::Column::DeletedAt.is_null())
+                .one(txn)
+                .await?;
         }
     }
     // Never rewrite the student's own record through a parent entry.
@@ -210,9 +240,10 @@ async fn upsert_parent(
         id
     };
 
-    // Link to the family card.
+    // Link to the canonical family card.
     if let Some(member) = existing_member {
         let mut active = member.into_active_model();
+        active.family_card_id = Set(card_id);
         active.individual_id = Set(student.id);
         active.relative_id = Set(parent_id);
         active.updated_at = Set(Some(now));
@@ -261,7 +292,10 @@ impl Task for SyncBiodataMahasiswaFamilyCard {
             );
             bar.enable_steady_tick(Duration::from_millis(100));
             bar.set_message("Counting feeder biodata_mahasiswa records...");
-            let total = FeederBiodataMahasiswa::Entity::find().count(db).await?;
+            let total = FeederBiodataMahasiswa::Entity::find()
+                .filter(FeederBiodataMahasiswa::Column::DeletedAt.is_null())
+                .count(db)
+                .await?;
             bar.set_length(total);
             bar.set_position(0);
             bar.set_style(
@@ -281,7 +315,13 @@ impl Task for SyncBiodataMahasiswaFamilyCard {
         }
 
         let mut individuals_by_nik = HashMap::new();
-        for ind in PersonIndividual::Entity::find().all(db).await? {
+        for ind in PersonIndividual::Entity::find()
+            .filter(PersonIndividual::Column::DeletedAt.is_null())
+            .order_by_desc(PersonIndividual::Column::UpdatedAt)
+            .order_by_desc(PersonIndividual::Column::CreatedAt)
+            .all(db)
+            .await?
+        {
             let code = ind.code.trim().to_string();
             if !code.is_empty() {
                 individuals_by_nik.entry(code).or_insert(ind);
@@ -354,6 +394,7 @@ impl Task for SyncBiodataMahasiswaFamilyCard {
 
         loop {
             let records = FeederBiodataMahasiswa::Entity::find()
+                .filter(FeederBiodataMahasiswa::Column::DeletedAt.is_null())
                 .order_by_asc(FeederBiodataMahasiswa::Column::Id)
                 .offset(offset)
                 .limit(limit)
@@ -424,30 +465,62 @@ impl Task for SyncBiodataMahasiswaFamilyCard {
 
                 let txn = db.begin().await?;
                 let now = chrono::Local::now().naive_local();
+                let now_tz = chrono::Utc::now().fixed_offset();
 
-                let card = PersonFamilyCard::Entity::find()
+                let mut cards = PersonFamilyCard::Entity::find()
                     .filter(PersonFamilyCard::Column::IndividualId.eq(student.id))
                     .filter(PersonFamilyCard::Column::DeletedAt.is_null())
+                    .order_by_desc(PersonFamilyCard::Column::UpdatedAt)
                     .order_by_desc(PersonFamilyCard::Column::CreatedAt)
-                    .one(&txn)
+                    .order_by_desc(PersonFamilyCard::Column::Id)
+                    .all(&txn)
                     .await?;
-                let card_id = match card {
-                    Some(c) => c.id,
-                    None => {
-                        let c = PersonFamilyCard::ActiveModel {
-                            id: Set(Uuid::new_v4()),
-                            code: Set(Some(DEFAULT_FAMILY_CARD_CODE.to_string())),
-                            individual_id: Set(Some(student.id)),
-                            created_at: Set(Some(now)),
-                            updated_at: Set(Some(now)),
-                            sync_at: Set(Some(now)),
-                            ..Default::default()
+                // Prefer a card with a real (non-default) family card code.
+                if let Some(pos) = cards.iter().position(|c| {
+                    c.code
+                        .as_deref()
+                        .map(str::trim)
+                        .is_some_and(|code| !code.is_empty() && code != DEFAULT_FAMILY_CARD_CODE)
+                }) {
+                    cards.swap(0, pos);
+                }
+                let card_id = if !cards.is_empty() {
+                    let kept = cards.remove(0);
+                    let kept_id = kept.id;
+                    // Move active members from duplicate cards to the kept card and soft-delete the extras.
+                    for dup_card in cards {
+                        let dup_members = PersonFamilyCardMember::Entity::find()
+                            .filter(PersonFamilyCardMember::Column::FamilyCardId.eq(dup_card.id))
+                            .filter(PersonFamilyCardMember::Column::DeletedAt.is_null())
+                            .all(&txn)
+                            .await?;
+                        for m in dup_members {
+                            let mut active = m.into_active_model();
+                            active.family_card_id = Set(kept_id);
+                            active.updated_at = Set(Some(now));
+                            active.update(&txn).await?;
                         }
-                        .insert(&txn)
-                        .await?;
-                        counters.cards_inserted += 1;
-                        c.id
+                        let mut active_card = dup_card.into_active_model();
+                        active_card.deleted_at = Set(Some(now_tz));
+                        active_card.updated_at = Set(Some(now));
+                        active_card.update(&txn).await?;
+                        counters.cards_deduped += 1;
                     }
+                    kept_id
+                } else {
+                    let c = PersonFamilyCard::ActiveModel {
+                        id: Set(Uuid::new_v4()),
+                        code: Set(Some(DEFAULT_FAMILY_CARD_CODE.to_string())),
+                        individual_id: Set(Some(student.id)),
+                        created_at: Set(Some(now)),
+                        updated_at: Set(Some(now)),
+                        sync_at: Set(Some(now)),
+                        ..Default::default()
+                    }
+                    .insert(&txn)
+                    .await?;
+                    counters.cards_inserted += 1;
+                    c.id
                 };
 
                 for parent in &parents {
@@ -472,14 +545,16 @@ impl Task for SyncBiodataMahasiswaFamilyCard {
         }
 
         let summary = format!(
-            "Sync completed - family cards created: {} | parents: {} (ins: {}, upd: {}) | members: {} (ins: {}, upd: {}) | skipped: {}",
+            "Sync completed - family cards created: {} (deduped: {}) | parents: {} (ins: {}, upd: {}) | members: {} (ins: {}, upd: {}, deduped: {}) | skipped: {}",
             counters.cards_inserted,
+            counters.cards_deduped,
             counters.parents_inserted + counters.parents_updated,
             counters.parents_inserted,
             counters.parents_updated,
             counters.members_inserted + counters.members_updated,
             counters.members_inserted,
             counters.members_updated,
+            counters.members_deduped,
             counters.skipped
         );
         if let Some(pb) = pb {

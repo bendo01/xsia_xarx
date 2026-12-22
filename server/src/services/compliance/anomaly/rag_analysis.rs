@@ -452,6 +452,16 @@ async fn resolve_soft_vote_run(db: &DatabaseConnection, explicit: Option<Uuid>) 
 /// descriptive explanation per `(academic_year, entity_type)` using the local LLM, and persists the
 /// analyses into `compliance.anomaly_rag_analyses`.
 pub async fn run_and_save_rag_analysis(db: &DatabaseConnection, cfg: &RagAnalysisConfig) -> Result<RagAnalysisRunSummary> {
+    run_and_save_rag_analysis_with_progress(db, cfg, |_, _, _| {}).await
+}
+
+/// Same as [`run_and_save_rag_analysis`], invoking `on_progress(current, total, message)` as each
+/// `(academic_year, entity_type)` group finishes.
+pub async fn run_and_save_rag_analysis_with_progress(
+    db: &DatabaseConnection,
+    cfg: &RagAnalysisConfig,
+    mut on_progress: impl FnMut(usize, usize, &str) + Send,
+) -> Result<RagAnalysisRunSummary> {
     let started = Utc::now().naive_utc();
     let soft_vote_run_id = resolve_soft_vote_run(db, cfg.soft_vote_run_id).await?;
 
@@ -490,7 +500,13 @@ pub async fn run_and_save_rag_analysis(db: &DatabaseConnection, cfg: &RagAnalysi
     let mut models_to_insert = Vec::with_capacity(groups.len());
     let mut item_summaries = Vec::with_capacity(groups.len());
 
-    for g in &groups {
+    let total_groups = groups.len();
+    on_progress(0, total_groups, &format!("Starting RAG analysis for {total_groups} group(s)"));
+
+    for (idx, g) in groups.iter().enumerate() {
+        let label = format!("Analyzing academic_year={} entity={} ({}/{})", g.academic_year, g.entity_type, idx + 1, total_groups);
+        on_progress(idx, total_groups, &label);
+
         let retrieval_query = retrieval_query_for(&g.entity_type).to_owned();
         let raw_hits = reg_cache.get(&g.entity_type).cloned().unwrap_or_default();
         let kind = cfg.model;
@@ -542,6 +558,8 @@ pub async fn run_and_save_rag_analysis(db: &DatabaseConnection, cfg: &RagAnalysi
             new_tokens: stats.new_tokens,
             generation_ms: stats.generation_ms,
         });
+        let done_label = format!("Completed academic_year={} entity={} ({}/{})", g.academic_year, g.entity_type, idx + 1, total_groups);
+        on_progress(idx + 1, total_groups, &done_label);
     }
 
     let finished = Utc::now().naive_utc();

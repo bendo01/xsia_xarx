@@ -5,6 +5,7 @@ pub mod compliance;
 pub mod example;
 pub mod feeder_dikti;
 pub mod nutritional_intake;
+pub mod progress;
 pub mod rag;
 pub mod utilities;
 
@@ -22,6 +23,18 @@ pub trait Task: Send + Sync {
         db: &DatabaseConnection,
         args: &[String],
     ) -> Result<(), Box<dyn std::error::Error>>;
+
+    /// Execute the task while emitting live progress updates (used by the HTTP/WebSocket runner).
+    /// Tasks that do not override this still emit lifecycle events (`queued` -> `running` -> `completed`/`failed`).
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &progress::TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        reporter.info(None, Some(0), format!("Running task {}", self.name()));
+        self.run(db, args).await
+    }
 }
 
 pub fn get_tasks() -> Vec<Box<dyn Task>> {
@@ -44,6 +57,7 @@ pub fn get_tasks() -> Vec<Box<dyn Task>> {
         Box::new(utilities::utility_05_sync_staff_roles::SyncStaffRolesTask),
         Box::new(utilities::utility_07_sync_student_roles::SyncStudentRolesTask),
         Box::new(utilities::utility_08_cleanup_student_detail_activity::CleanupStudentDetailActivityTask),
+        Box::new(utilities::utility_19_cleanup_student_parents::CleanupStudentParentsTask),
         Box::new(utilities::utility_06_sync_student_class_codes::SyncStudentClassCodesTask),
         Box::new(feeder_dikti::synchronize::downstream::reports::mismatch_report::SksMismatchReportTask),
         Box::new(nutritional_intake::seed_tkpi::SeedTkpiTask),
@@ -197,40 +211,49 @@ fn renamed_task(task_name: &str) -> Option<&'static str> {
         .map(|(_, new)| *new)
 }
 
+/// Finds a registered task by canonical name, underscore form, legacy alias, or `SyncAllMasterData` alias.
+/// Returns `(task, deprecated_warning)` when resolved via a legacy name.
+pub fn find_task(name: &str) -> Option<(Box<dyn Task>, Option<String>)> {
+    let mut task_name = name.to_owned();
+    let mut warning = None;
+    if let Some(new_name) = renamed_task(&task_name) {
+        warning = Some(format!(
+            "⚠️  Task '{task_name}' was renamed to '{new_name}'; the old name will be removed in a future release."
+        ));
+        task_name = new_name.to_string();
+    }
+    let task = get_tasks().into_iter().find(|task| {
+        task.name() == task_name
+            || task.name().replace(':', "_") == task_name
+            || task.name().replace('_', ":") == task_name
+            || (task.name() == "SyncAllMasterData"
+                && (task_name == "SyncUpsertAllMasterData"
+                    || task_name == "upsert_00_all"
+                    || task_name == "sync_all_master_data"))
+    })?;
+    Some((task, warning))
+}
+
 pub async fn run_task(
     name: Option<String>,
     args: &[String],
     db: &DatabaseConnection,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let tasks = get_tasks();
-
-    if let Some(mut task_name) = name {
-        if let Some(new_name) = renamed_task(&task_name) {
-            eprintln!(
-                "⚠️  Task '{task_name}' was renamed to '{new_name}'; the old name will be removed in a future release."
-            );
-            task_name = new_name.to_string();
-        }
-        for task in &tasks {
-            if task.name() == task_name
-                || task.name().replace(':', "_") == task_name
-                || task.name().replace('_', ":") == task_name
-                || (task.name() == "SyncAllMasterData"
-                    && (task_name == "SyncUpsertAllMasterData"
-                        || task_name == "upsert_00_all"
-                        || task_name == "sync_all_master_data"))
-            {
-                println!("Running task: {}", task.name());
-                return task.run(db, args).await;
+    if let Some(task_name) = name {
+        if let Some((task, warning)) = find_task(&task_name) {
+            if let Some(w) = warning {
+                eprintln!("{w}");
             }
+            println!("Running task: {}", task.name());
+            return task.run(db, args).await;
         }
         println!("Task '{}' not found. Available tasks:", task_name);
-        for task in &tasks {
+        for task in &get_tasks() {
             println!("  {:<20} {}", task.name(), task.description());
         }
     } else {
         println!("Available tasks:");
-        for task in &tasks {
+        for task in &get_tasks() {
             println!("  {:<20} {}", task.name(), task.description());
         }
     }

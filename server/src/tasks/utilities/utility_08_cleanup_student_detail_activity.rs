@@ -15,6 +15,7 @@ use sea_orm::QuerySelect;
 use crate::models::academic::course::master::courses as Course;
 use crate::models::academic::student::campaign::detail_activities as DetailActivity;
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 /// Nil UUID sentinel used as a "no value" placeholder in many FK columns.
 const NIL_UUID: &str = "00000000-0000-0000-0000-000000000000";
@@ -94,6 +95,15 @@ impl Task for CleanupStudentDetailActivityTask {
         db: &DatabaseConnection,
         args: &[String],
     ) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let dry_run = args.contains(&"--dry-run".to_string());
 
         if dry_run {
@@ -101,11 +111,27 @@ impl Task for CleanupStudentDetailActivityTask {
         }
         println!("==> Starting CleanupStudentDetailActivity task...");
         println!();
+        reporter.info(
+            Some("duplicates"),
+            Some(10),
+            if dry_run { "[DRY-RUN] Scanning duplicate detail activities..." } else { "Cleaning up duplicate detail activities..." },
+        );
 
         // ── Phase 1: Duplicate cleanup ─────────────────────────────────────
         let dup_deleted = cleanup_duplicates(db, dry_run).await?;
+        reporter.stage_done(
+            "duplicates",
+            55,
+            format!("Duplicates soft-deleted: {dup_deleted}"),
+            Some(serde_json::json!({ "dry_run": dry_run, "duplicates_deleted": dup_deleted })),
+        );
 
         // ── Phase 2: Orphaned course_id cleanup ───────────────────────────
+        reporter.info(
+            Some("orphans"),
+            Some(60),
+            if dry_run { "[DRY-RUN] Scanning orphaned course_id rows..." } else { "Cleaning up orphaned course_id rows..." },
+        );
         let orphan_deleted = cleanup_orphaned_courses(db, dry_run).await?;
 
         // ── Summary ───────────────────────────────────────────────────────
@@ -122,6 +148,14 @@ impl Task for CleanupStudentDetailActivityTask {
         if dry_run {
             println!("    [DRY-RUN] No rows were actually modified.");
         }
+        reporter.complete(
+            format!("Cleanup complete (dry_run={dry_run}): {dup_deleted} duplicates, {orphan_deleted} orphaned"),
+            Some(serde_json::json!({
+                "dry_run": dry_run,
+                "duplicates_deleted": dup_deleted,
+                "orphaned_deleted": orphan_deleted,
+            })),
+        );
 
         Ok(())
     }

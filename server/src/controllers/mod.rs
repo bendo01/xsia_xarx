@@ -14,6 +14,7 @@ pub mod webhook;
 pub mod ai;
 pub mod preference;
 pub mod chart;
+pub mod task;
 
 use salvo::Router;
 
@@ -36,5 +37,6 @@ pub fn api_routers() -> Vec<Router> {
         ai::router(),
         preference::router(),
         chart::router(),
+        task::router(),
     ]
 }

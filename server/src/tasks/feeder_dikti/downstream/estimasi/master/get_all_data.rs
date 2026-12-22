@@ -4,6 +4,7 @@ use salvo::async_trait;
 use sea_orm::DatabaseConnection;
 
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 use super::{
     get_03_profil_pt::EstimateGetProfilPT, get_04_prodi::EstimateGetProdi,
@@ -118,6 +119,15 @@ impl Task for EstimateGetAllMasterData {
     }
 
     async fn run(&self, db: &DatabaseConnection, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let fail_fast = args.iter().any(|a| a == ARG_FAIL_FAST);
         // Sub-tasks do not use the orchestrator flags.
         let sub_args: Vec<String> = args
@@ -134,6 +144,11 @@ impl Task for EstimateGetAllMasterData {
             "🚀 Starting {} task: {} sub-tasks (fail_fast={})",
             TASK_NAME, total, fail_fast
         );
+        reporter.info(
+            Some("start"),
+            Some(0),
+            format!("Starting {TASK_NAME}: {total} sub-tasks (fail_fast={fail_fast})"),
+        );
 
         let mut succeeded: Vec<String> = Vec::new();
         let mut failed: Vec<(String, String)> = Vec::new();
@@ -141,26 +156,64 @@ impl Task for EstimateGetAllMasterData {
         for (index, task) in tasks.iter().enumerate() {
             let step = index + 1;
             let task_name = task.name().to_string();
+            let start_pct = ((index * 100) / total).min(99) as u8;
+            let end_pct = ((step * 100) / total).min(99) as u8;
             println!("\n==================================================");
             println!("▶️  [{}/{}] Running {}", step, total, task_name);
             println!("==================================================");
+            reporter.info(
+                Some(&task_name),
+                Some(start_pct),
+                format!("[{step}/{total}] Running {task_name}"),
+            );
 
             let start = Instant::now();
             match task.run(db, &sub_args).await {
                 Ok(()) => {
+                    let elapsed = start.elapsed();
                     println!(
                         "✅ [{}/{}] {} finished in {:.2?}",
-                        step, total, task_name, start.elapsed()
+                        step, total, task_name, elapsed
                     );
-                    succeeded.push(task_name);
+                    succeeded.push(task_name.clone());
+                    reporter.stage_done(
+                        &task_name,
+                        end_pct,
+                        format!("[{step}/{total}] {task_name} finished in {elapsed:.2?}"),
+                        Some(serde_json::json!({
+                            "step": step,
+                            "total": total,
+                            "sub_task": task_name,
+                            "sub_status": "ok",
+                            "duration_ms": elapsed.as_millis(),
+                            "succeeded": succeeded.len(),
+                            "failed": failed.len(),
+                        })),
+                    );
                 }
                 Err(e) => {
+                    let elapsed = start.elapsed();
                     let message = e.to_string();
                     eprintln!(
                         "❌ [{}/{}] {} failed after {:.2?}: {}",
-                        step, total, task_name, start.elapsed(), message
+                        step, total, task_name, elapsed, message
                     );
                     failed.push((task_name.clone(), message.clone()));
+                    reporter.stage_done(
+                        &task_name,
+                        end_pct,
+                        format!("[{step}/{total}] {task_name} failed: {message}"),
+                        Some(serde_json::json!({
+                            "step": step,
+                            "total": total,
+                            "sub_task": task_name,
+                            "sub_status": "failed",
+                            "error": message,
+                            "duration_ms": elapsed.as_millis(),
+                            "succeeded": succeeded.len(),
+                            "failed": failed.len(),
+                        })),
+                    );
 
                     if fail_fast {
                         return Err(format!(
@@ -173,11 +226,12 @@ impl Task for EstimateGetAllMasterData {
             }
         }
 
+        let total_elapsed = overall_start.elapsed();
         println!("\n==================================================");
         println!(
             "🏁 {} finished in {:.2?}: {} succeeded, {} failed (of {})",
             TASK_NAME,
-            overall_start.elapsed(),
+            total_elapsed,
             succeeded.len(),
             failed.len(),
             total
@@ -188,6 +242,15 @@ impl Task for EstimateGetAllMasterData {
         println!("==================================================");
 
         if failed.is_empty() {
+            reporter.complete(
+                format!("{TASK_NAME} finished in {total_elapsed:.2?}: {} succeeded (of {total})", succeeded.len()),
+                Some(serde_json::json!({
+                    "total": total,
+                    "succeeded": succeeded.len(),
+                    "failed": 0,
+                    "duration_ms": total_elapsed.as_millis(),
+                })),
+            );
             Ok(())
         } else {
             Err(format!(

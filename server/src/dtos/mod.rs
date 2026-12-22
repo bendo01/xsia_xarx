@@ -13,3 +13,4 @@ pub mod webhook;
 pub mod ai;
 pub mod preference;
 pub mod chart;
+pub mod task;

@@ -16,3 +16,4 @@ pub mod utility_15_seed_weekdays;
 pub mod utility_16_fix_schedule_weekdays;
 pub mod utility_17_grant_assistant_permission;
 pub mod utility_18_add_preference_telegram;
+pub mod utility_19_cleanup_student_parents;

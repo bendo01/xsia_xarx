@@ -18,6 +18,7 @@ use crate::models::person::nutritional_intake::{
     nutrient, source,
 };
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 const DEFAULT_FILE: &str = "../tkpi/data/tkpi.json";
 /// Rows per INSERT; Postgres allows 65535 bind parameters per statement.
@@ -157,8 +158,18 @@ impl Task for SeedTkpiTask {
         db: &DatabaseConnection,
         args: &[String],
     ) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let path = args.first().map(PathBuf::from).unwrap_or_else(default_file);
         println!("Reading {}", path.display());
+        reporter.info(Some("read"), Some(5), format!("Reading {}", path.display()));
         let raw = std::fs::read_to_string(&path).map_err(|e| {
             format!("cannot read {} ({e}); generate it with tkpi/scripts/xlsx_to_json.py", path.display())
         })?;
@@ -209,6 +220,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("food_groups: {n}");
+        let n_food_groups = n;
+        reporter.stage_done("food_groups", 15, format!("food_groups: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // nutrients
         let nutrient_ids: HashMap<&str, Uuid> = data
@@ -252,6 +265,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("nutrients: {n}");
+        let n_nutrients = n;
+        reporter.stage_done("nutrients", 25, format!("nutrients: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // sources
         let source_names: BTreeSet<&str> =
@@ -283,6 +298,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("sources: {n}");
+        let n_sources = n;
+        reporter.stage_done("sources", 35, format!("sources: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // analysis methods
         let rows = data
@@ -318,6 +335,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("analysis_methods: {n}");
+        let n_methods = n;
+        reporter.stage_done("analysis_methods", 45, format!("analysis_methods: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // foods
         let food_id = |code: &str| id_for("food", code);
@@ -367,6 +386,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("foods: {n}");
+        let n_foods = n;
+        reporter.stage_done("foods", 60, format!("foods: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // food nutrients
         let mut rows = Vec::new();
@@ -403,6 +424,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("food_nutrients: {n}");
+        let n_food_nutrients = n;
+        reporter.stage_done("food_nutrients", 75, format!("food_nutrients: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // local dishes
         let rows = data
@@ -438,6 +461,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("local_dishes: {n}");
+        let n_dishes = n;
+        reporter.stage_done("local_dishes", 83, format!("local_dishes: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // code history
         let rows = data
@@ -467,6 +492,8 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("code_histories: {n}");
+        let n_histories = n;
+        reporter.stage_done("code_histories", 90, format!("code_histories: {n}"), Some(serde_json::json!({ "rows": n })));
 
         // corrections
         let mut rows = Vec::new();
@@ -503,9 +530,25 @@ impl Task for SeedTkpiTask {
         )
         .await?;
         println!("corrections: {n}");
+        let n_corrections = n;
+        reporter.stage_done("corrections", 96, format!("corrections: {n}"), Some(serde_json::json!({ "rows": n })));
 
         txn.commit().await?;
         println!("TKPI seeding complete");
+        reporter.complete(
+            "TKPI seeding complete",
+            Some(serde_json::json!({
+                "food_groups": n_food_groups,
+                "nutrients": n_nutrients,
+                "sources": n_sources,
+                "analysis_methods": n_methods,
+                "foods": n_foods,
+                "food_nutrients": n_food_nutrients,
+                "local_dishes": n_dishes,
+                "code_histories": n_histories,
+                "corrections": n_corrections,
+            })),
+        );
         Ok(())
     }
 }

@@ -53,12 +53,17 @@ impl ChannelHub {
 // ── Channel policy & server-side publishing ─────────────────────────────────
 
 /// Channels a client may subscribe to: `teach:<uuid>` (class seat changes), `activity:<uuid>`
-/// (a student's own plan), `meeting:<uuid>` (live attendance roster for lecturers) and
-/// `student-attendance:<uuid>` (a student's own attendance notifications).
+/// (a student's own plan), `meeting:<uuid>` (live attendance roster for lecturers),
+/// `student-attendance:<uuid>` (a student's own attendance notifications),
+/// `task:<uuid>` (live progress for one background task, administrators only), and
+/// `tasks:all` (live progress for all background tasks, administrators only).
 /// Only the server publishes to them.
 pub fn is_allowed_channel(chan: &str) -> bool {
     match chan.split_once(':') {
-        Some(("teach" | "activity" | "meeting" | "student-attendance", id)) => uuid::Uuid::parse_str(id).is_ok(),
+        Some(("teach" | "activity" | "meeting" | "student-attendance" | "task", id)) => {
+            uuid::Uuid::parse_str(id).is_ok()
+        }
+        Some(("tasks", "all")) => true,
         _ => false,
     }
 }
@@ -98,9 +103,13 @@ async fn resolve_scope(db: &DatabaseConnection, user_id: Uuid) -> Result<DataSco
 /// data scope. Fails closed on any lookup problem.
 async fn authorize_channel(db: &DatabaseConnection, scope: &DataScope, chan: &str) -> bool {
     let Some((kind, id)) = chan.split_once(':') else { return false };
+    if kind == "tasks" {
+        return id == "all" && matches!(scope, DataScope::All);
+    }
     let Ok(id) = Uuid::parse_str(id) else { return false };
 
     match kind {
+        "task" => matches!(scope, DataScope::All),
         "activity" => scope
             .is_visible::<student_activities::Entity, _>(db, id)
             .await

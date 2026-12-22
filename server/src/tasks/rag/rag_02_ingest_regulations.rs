@@ -12,6 +12,7 @@ use crate::models::ai::chunk;
 use crate::models::compliance::regulation_document;
 use crate::services::ai::ingest::ingest_pdf;
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 /// `ai.chunks.chunkable_type` of regulation chunks (see `regulation_documents`)
 pub const REGULATION_CHUNKABLE_TYPE: &str = "Regulation";
@@ -116,6 +117,14 @@ pub async fn ingest_directory(
     db: &DatabaseConnection,
     opts: &IngestOptions,
 ) -> Result<(usize, usize, usize), Box<dyn std::error::Error>> {
+    ingest_directory_with_progress(db, opts, &TaskProgress::noop("compliance:ingest-regulations")).await
+}
+
+async fn ingest_directory_with_progress(
+    db: &DatabaseConnection,
+    opts: &IngestOptions,
+    reporter: &TaskProgress,
+) -> Result<(usize, usize, usize), Box<dyn std::error::Error>> {
     let chunkable_type = if opts.guide { GUIDE_CHUNKABLE_TYPE } else { REGULATION_CHUNKABLE_TYPE };
     if !opts.guide && opts.only.is_none() {
         let retired = retire_missing_files(db, &opts.dir).await?;
@@ -124,19 +133,47 @@ pub async fn ingest_directory(
         }
     }
     let files = list_pdfs(&opts.dir, opts.only.as_deref())?;
-    println!("==> {} PDF(s) in {}", files.len(), opts.dir.display());
+    let total = files.len();
+    println!("==> {total} PDF(s) in {}", opts.dir.display());
+    reporter.info(Some("scan"), Some(0), format!("Found {total} PDF(s) in {}", opts.dir.display()));
 
     let (mut done, mut skipped, mut failed) = (0, 0, 0);
     for (i, path) in files.iter().enumerate() {
         let file_name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let label = format!("[{}/{}] {file_name}", i + 1, files.len());
+        let label = format!("[{}/{}] {file_name}", i + 1, total);
+        let pct_start = ((i * 100) / total.max(1)).min(99) as u8;
+        let pct_end = (((i + 1) * 100) / total.max(1)).min(99) as u8;
+        reporter.info(Some("ingest"), Some(pct_start), format!("Processing {label}"));
+
         let outcome = ingest_file(db, opts, path, &file_name, chunkable_type, &label).await;
         match &outcome {
-            Ok(Some(_)) => done += 1,
-            Ok(None) => skipped += 1,
+            Ok(Some(n)) => {
+                done += 1;
+                reporter.stage_done(
+                    "ingest",
+                    pct_end,
+                    format!("{label}: {n} chunks"),
+                    Some(serde_json::json!({ "file": file_name, "status": "embedded", "chunks": n, "done": done, "skipped": skipped, "failed": failed })),
+                );
+            }
+            Ok(None) => {
+                skipped += 1;
+                reporter.stage_done(
+                    "ingest",
+                    pct_end,
+                    format!("{label}: skipped"),
+                    Some(serde_json::json!({ "file": file_name, "status": "skipped", "done": done, "skipped": skipped, "failed": failed })),
+                );
+            }
             Err(e) => {
                 eprintln!("{label}: FAILED: {e:#}");
                 failed += 1;
+                reporter.stage_done(
+                    "ingest",
+                    pct_end,
+                    format!("{label}: FAILED: {e:#}"),
+                    Some(serde_json::json!({ "file": file_name, "status": "failed", "done": done, "skipped": skipped, "failed": failed })),
+                );
             }
         }
     }
@@ -255,6 +292,15 @@ impl Task for IngestRegulationsTask {
     }
 
     async fn run(&self, db: &DatabaseConnection, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let arg = |key: &str| args.iter().find_map(|a| a.strip_prefix(key));
         let opts = IngestOptions {
             dir: arg("--dir=").map(PathBuf::from).unwrap_or_else(default_dir),
@@ -263,7 +309,11 @@ impl Task for IngestRegulationsTask {
             guide: arg("--type=").is_some_and(|t| t.eq_ignore_ascii_case("guide")),
             user_id: None,
         };
-        ingest_directory(db, &opts).await?;
+        let (done, skipped, failed) = ingest_directory_with_progress(db, &opts, reporter).await?;
+        reporter.complete(
+            format!("Embedded {done}, skipped {skipped}, failed {failed}"),
+            Some(serde_json::json!({ "done": done, "skipped": skipped, "failed": failed })),
+        );
         Ok(())
     }
 }

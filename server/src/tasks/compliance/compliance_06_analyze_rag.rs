@@ -2,8 +2,9 @@ use salvo::async_trait;
 use sea_orm::DatabaseConnection;
 
 use super::{parse_rag_analysis_config, print_rag_analysis_summary};
-use crate::services::compliance::anomaly::rag_analysis::run_and_save_rag_analysis;
+use crate::services::compliance::anomaly::rag_analysis::run_and_save_rag_analysis_with_progress;
 use crate::tasks::Task;
+use crate::tasks::progress::TaskProgress;
 
 pub struct AnalyzeRagTask;
 
@@ -18,9 +19,32 @@ impl Task for AnalyzeRagTask {
     }
 
     async fn run(&self, db: &DatabaseConnection, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+        self.run_with_progress(db, args, &TaskProgress::noop(self.name())).await
+    }
+
+    async fn run_with_progress(
+        &self,
+        db: &DatabaseConnection,
+        args: &[String],
+        reporter: &TaskProgress,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let cfg = parse_rag_analysis_config(args)?;
-        let summary = run_and_save_rag_analysis(db, &cfg).await?;
+        reporter.info(Some("rag"), Some(5), "Preparing RAG analysis from saved soft-voting results...");
+        let summary = run_and_save_rag_analysis_with_progress(db, &cfg, |done, total, msg| {
+            let pct = if total > 0 { 5 + (done * 90 / total) as u8 } else { 90 };
+            reporter.info(Some("rag"), Some(pct), msg.to_owned());
+        })
+        .await?;
         print_rag_analysis_summary(&summary);
+        reporter.complete(
+            format!("Saved {} RAG analyses (run {})", summary.items.len(), summary.run_id),
+            Some(serde_json::json!({
+                "run_id": summary.run_id,
+                "soft_vote_run_id": summary.soft_vote_run_id,
+                "model": summary.model.id(),
+                "analysis_count": summary.items.len(),
+            })),
+        );
         Ok(())
     }
 }
