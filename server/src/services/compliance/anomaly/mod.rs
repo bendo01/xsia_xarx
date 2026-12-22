@@ -11,6 +11,8 @@ pub mod iforest;
 pub mod loaders;
 pub mod lof;
 pub mod metrics;
+pub mod pipeline;
+pub mod rag_analysis;
 pub mod rules;
 pub mod store;
 
@@ -131,7 +133,7 @@ impl Default for EnsembleConfig {
 }
 
 /// Semesters smaller than this are not scored by the ML detectors.
-const MIN_GROUP_ROWS: usize = 20;
+pub(crate) const MIN_GROUP_ROWS: usize = 20;
 
 /// Scores every row of one semester with the three detectors and returns the soft-voted score per row.
 /// Also returns the per-detector percentile ranks (`[iforest, lof, autoencoder]`) for the evidence;

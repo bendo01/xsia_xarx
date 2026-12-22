@@ -6,6 +6,9 @@ pub mod m20260901_000003_schema_compliance_table_duplicate_candidates;
 pub mod m20260901_000004_schema_compliance_table_regulation_documents;
 pub mod m20260901_000005_schema_compliance_table_anomaly_events;
 pub mod m20260901_000006_schema_compliance_table_gold_labels;
+pub mod m20261219_100001_schema_compliance_table_anomaly_detector_scores;
+pub mod m20261219_100002_schema_compliance_table_anomaly_soft_votes;
+pub mod m20261222_100001_schema_compliance_table_anomaly_rag_analyses;
 
 /// Creates the `compliance` schema; every table migration calls it so ordering does not matter.
 pub(crate) async fn ensure_schema(manager: &SchemaManager<'_>) -> Result<(), DbErr> {

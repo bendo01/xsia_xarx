@@ -311,6 +311,9 @@ impl MigratorTrait for Migrator {
             Box::new(academic::campaign::transaction::m20261111_100100_schema_academic_campaign_transaction_table_teach_attendances::Migration),
             Box::new(general::reference::m20261122_100000_schema_general_reference_table_weekdays::Migration),
             Box::new(preference::m20261210_120000_schema_preference_table_telegram_bots::Migration),
+            Box::new(compliance::m20261219_100001_schema_compliance_table_anomaly_detector_scores::Migration),
+            Box::new(compliance::m20261219_100002_schema_compliance_table_anomaly_soft_votes::Migration),
+            Box::new(compliance::m20261222_100001_schema_compliance_table_anomaly_rag_analyses::Migration),
         ]
     }
 }

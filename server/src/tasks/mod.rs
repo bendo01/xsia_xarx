@@ -1,6 +1,7 @@
 use salvo::async_trait;
 use sea_orm::DatabaseConnection;
 
+pub mod compliance;
 pub mod example;
 pub mod feeder_dikti;
 pub mod nutritional_intake;
@@ -51,6 +52,12 @@ pub fn get_tasks() -> Vec<Box<dyn Task>> {
         Box::new(rag::rag_03_eval_retrieval::EvalRetrievalTask),
         Box::new(rag::rag_04_detect_compliance_anomalies::DetectComplianceAnomaliesTask),
         Box::new(rag::rag_05_generate_knowledgebase_rag::GenerateKnowledgebaseTask),
+        Box::new(compliance::compliance_01_analyze_iforest::AnalyzeIForestTask),
+        Box::new(compliance::compliance_02_analyze_lof::AnalyzeLofTask),
+        Box::new(compliance::compliance_03_analyze_autoencoder::AnalyzeAutoencoderTask),
+        Box::new(compliance::compliance_04_analyze_soft_voting::AnalyzeSoftVotingTask),
+        Box::new(compliance::compliance_05_analyze_pipeline::AnalyzePipelineTask),
+        Box::new(compliance::compliance_06_analyze_rag::AnalyzeRagTask),
         // Feeder Dikti Downstream Master Synchronization Tasks
         Box::new(feeder_dikti::synchronize::downstream::master::upsert_00_all::SyncAllMasterData),
         Box::new(feeder_dikti::synchronize::downstream::master::upsert_01_biodata_mahasiswa_and_mahasiswa_to_individual_and_student::SyncBiodataMahasiswaToAcademicStudentMasterStudent),

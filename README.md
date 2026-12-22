@@ -30,6 +30,7 @@
 - [Inbound Webhooks](#-inbound-webhooks)
 - [Database Migrations & Entity Generation](#-database-migrations--entity-generation)
 - [Background Workers & Task Runner](#-background-workers--task-runner)
+  - [Staged Compliance Anomaly & RAG Analysis Pipeline](#-staged-compliance-anomaly--rag-analysis-pipeline-complianceanalyze-)
   - [PDDikti Feeder Synchronization Hierarchy](#3-pddikti-feeder-downstream-master-synchronization-hierarchy)
 - [Testing & Quality Assurance](#-testing--quality-assurance)
   - [1. Backend Testing (`server/`)](#1-backend-testing-server)
@@ -926,6 +927,69 @@ cargo run -- task compliance:detect-anomalies --save
 | `--cite` | Print the governing regulation text per rule |
 
 The embedding needs the same embedding model as the knowledge base. In the chatbot, a question that mentions anomalies (for example "anomali dosen semester ini" or "siapa yang melebihi 16 SKS") also gets the closest saved anomalies as numbered sources, labelled *Temuan anomali*.
+
+##### 🧪 Staged Compliance Anomaly & RAG Analysis Pipeline (`compliance:analyze-*`)
+
+Runs each unsupervised detector over `feeder_master` data clustered by `(academic_year, semester)`, saves each stage's results to PostgreSQL under `compliance.experiment_runs`, consumes the saved detector scores during soft voting, and optionally generates descriptive RAG explanations per `(academic_year, entity_type)`.
+
+Tables created by migration:
+- `compliance.anomaly_detector_scores` — per-entity raw scores and percentile ranks from `iforest`, `lof`, and `autoencoder`
+- `compliance.anomaly_soft_votes` — soft-voting results consumed from saved detector scores
+- `compliance.anomaly_rag_analyses` — descriptive RAG explanations with summary statistics and regulation citations
+
+```bash
+cd server
+
+# 1. Apply migrations first (if not already applied)
+cd migration && cargo run -- up && cd ..
+
+# 2. Run each analysis task individually (each saves to DB, then soft voting reads them from DB)
+cargo run -- task compliance:analyze-iforest
+cargo run -- task compliance:analyze-lof
+cargo run -- task compliance:analyze-autoencoder
+cargo run -- task compliance:analyze-soft-voting
+
+# Soft voting uses the latest completed run of each detector by default, or pin specific run UUIDs:
+cargo run -- task compliance:analyze-soft-voting \
+  --iforest-run=<uuid> --lof-run=<uuid> --autoencoder-run=<uuid> \
+  --weights=1,1,1 --top=0.02 --sync-events
+
+# 3. Run all 4 ML stages in sequence via the pipeline task (IForest -> LOF -> Autoencoder -> Soft Voting)
+cargo run -- task compliance:analyze-pipeline --skip-rag
+
+# Optional ML/clustering flags:
+# cargo run -- task compliance:analyze-pipeline --skip-rag --academic-year=2023 --weights=1,1,1 --top=0.02 --epochs=100 --seed=42 --sync-events
+
+# 4. Run standalone RAG analysis on existing saved soft-voting results
+cargo run -- task compliance:analyze-rag
+
+# Optional RAG flags:
+# cargo run -- task compliance:analyze-rag --academic-year=2023 --soft-vote-run=<uuid> --model=qwen --top-k=3 --max-tokens=512 --temperature=0.2 --samples=5 --include-revoked
+
+# 5. Or run the full end-to-end pipeline (IForest -> LOF -> Autoencoder -> Soft Voting -> RAG)
+cargo run -- task compliance:analyze-pipeline
+```
+
+| Flag | Applies to | Effect |
+|---|---|---|
+| `--academic-year=<year>` | all `compliance:analyze-*` | Filter analysis to a single academic year (e.g. `2023`); omit to analyze all academic years |
+| `--epochs=<n>` | `iforest`, `lof`, `autoencoder`, `pipeline` | Autoencoder training epochs (default `100`) |
+| `--max-train-rows=<n>` | `iforest`, `lof`, `autoencoder`, `pipeline` | Cap autoencoder training rows per cluster (default `5000`) |
+| `--seed=<n>` | `iforest`, `lof`, `autoencoder`, `pipeline` | Deterministic RNG seed (default `42`) |
+| `--weights=a,b,c` | `soft-voting`, `pipeline` | Soft-vote weights for `iforest,lof,autoencoder` (default `1,1,1`) |
+| `--top=<fraction>` | `soft-voting`, `pipeline` | Top fraction flagged per cluster (default `0.02`) |
+| `--iforest-run=<uuid>` | `soft-voting` | Use a specific Isolation Forest run ID instead of latest |
+| `--lof-run=<uuid>` | `soft-voting` | Use a specific LOF run ID instead of latest |
+| `--autoencoder-run=<uuid>` | `soft-voting` | Use a specific Autoencoder run ID instead of latest |
+| `--sync-events` | `soft-voting`, `pipeline` | Also persist flagged soft-vote rows into `compliance.anomaly_events` (`detector = "hybrid"`) |
+| `--skip-rag` | `pipeline` | Skip the final RAG stage (run only IForest → LOF → Autoencoder → Soft Voting) |
+| `--soft-vote-run=<uuid>` | `rag` | Analyze a specific soft-voting run ID instead of latest |
+| `--model=<id>` | `rag`, `pipeline` | Local LLM to use: `qwen` (default), `gemma`, `qwen3`, or `gemma1b` |
+| `--top-k=<n>` | `rag`, `pipeline` | Regulation chunks retrieved per `(academic_year, entity_type)` (default `3`, range `1..=10`) |
+| `--max-tokens=<n>` | `rag`, `pipeline` | Maximum generated tokens per explanation (default `512`, range `64..=1024`) |
+| `--temperature=<f>` | `rag`, `pipeline` | Sampling temperature (default `0.2`, range `0.0..=1.0`) |
+| `--samples=<n>` | `rag`, `pipeline` | Number of top flagged entities included in prompt/stats (default `5`) |
+| `--include-revoked` | `rag`, `pipeline` | Include revoked regulations during retrieval |
 
 ##### 🧹 Clean Up Student Detail Activities (`utility:cleanup-student-detail-activity`)
 

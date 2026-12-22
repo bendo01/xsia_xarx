@@ -1,4 +1,7 @@
+pub mod anomaly_detector_score;
 pub mod anomaly_event;
+pub mod anomaly_rag_analysis;
+pub mod anomaly_soft_vote;
 pub mod duplicate_candidate;
 pub mod experiment_metric;
 pub mod experiment_run;
