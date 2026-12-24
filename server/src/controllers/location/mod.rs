@@ -11,7 +11,7 @@ pub mod sub_districts;
 pub mod villages;
 
 pub fn router() -> Router {
-    Router::with_path("")
+    Router::new()
         .push(
             Router::with_path("continents")
                 .get_named("location.continents.index", continents::index)

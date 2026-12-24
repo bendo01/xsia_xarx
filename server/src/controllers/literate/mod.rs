@@ -8,7 +8,7 @@ pub mod levels;
 pub mod varieties;
 
 pub fn router() -> Router {
-    Router::with_path("")
+    Router::new()
         .push(
             Router::with_path("categories")
                 .get_named("literate.categories.index", categories::index)

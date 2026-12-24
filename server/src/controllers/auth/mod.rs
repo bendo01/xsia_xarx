@@ -8,7 +8,7 @@ pub mod role;
 pub mod user;
 
 pub fn router() -> Router {
-    Router::with_path("")
+    Router::new()
         .push(
             Router::with_path("permission")
                 .get_named("auth.permission.index", permission::index)
