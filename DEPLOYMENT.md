@@ -642,7 +642,10 @@ User=xsia
 Group=xsia
 WorkingDirectory=/var/www/ferron/xsia_xarx/server
 ExecStart=/var/www/ferron/xsia_xarx/server/xsia_xarx
-Environment=RUST_LOG=info
+# Silence false-positive slow-query warnings from PGMQ's 5s read_with_poll idle waits
+Environment="RUST_LOG=info,sqlx::query=error"
+# Uncomment if running without local AI/embedding model files on this server
+# Environment=RAG_PRELOAD=false
 # uv tools (autocrop, docling) from step 4.B
 Environment=PATH=/var/lib/xsia/.local/bin:/usr/local/bin:/usr/bin
 Restart=always

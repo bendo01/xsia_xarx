@@ -287,7 +287,7 @@ impl TaskProgress {
     }
 
     pub fn fail(&self, message: impl Into<String>) {
-        self.emit("failed", None, None, message, None);
+        self.emit("failed", None::<&str>, None, message, None);
     }
 }
 
