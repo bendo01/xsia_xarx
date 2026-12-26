@@ -44,7 +44,7 @@ struct ProgramMeta {
 
 /// Optimized institution chart endpoint using pure SeaORM `GROUP BY` and projected queries in parallel
 /// (replaces 200+ HTTP requests with zero raw SQL).
-#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500), parameters(("institution_id" = uuid::Uuid, Path)))]
 pub async fn overview(
     req: &mut Request,
     depot: &mut Depot,

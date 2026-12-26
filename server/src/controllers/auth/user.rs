@@ -115,7 +115,7 @@ pub async fn index(
     }))
 }
 
-#[endpoint(tags("Auth -  - User"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Auth -  - User"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -232,7 +232,7 @@ pub async fn store(
         }))
 }
 
-#[endpoint(tags("Auth -  - User"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Auth -  - User"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
         req: &mut Request,
         depot: &mut Depot,
@@ -335,7 +335,7 @@ pub async fn update(
             roles: None,
         }))
 }
-#[endpoint(tags("Auth -  - User"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Auth -  - User"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
         req: &mut Request,
         depot: &mut Depot,
@@ -473,7 +473,7 @@ pub async fn register(
     }))
 }
 
-#[endpoint(tags("Auth - Verify"), status_codes(200, 400, 500))]
+#[endpoint(tags("Auth - Verify"), status_codes(200, 400, 500), parameters(("token" = String, Path)))]
 pub async fn verify_email(
     req: &mut Request,
     depot: &mut Depot,
@@ -1108,7 +1108,7 @@ pub async fn current_user(
     }))
 }
 
-#[endpoint(tags("Auth - Set Current Role"), status_codes(200, 400, 401, 403, 404, 500))]
+#[endpoint(tags("Auth - Set Current Role"), status_codes(200, 400, 401, 403, 404, 500), parameters(("role_id" = uuid::Uuid, Path)))]
 pub async fn set_current_role(
     req: &mut Request,
     depot: &mut Depot,

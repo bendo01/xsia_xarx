@@ -857,7 +857,7 @@ pub async fn find_student_activity_response_by_id(
     Ok(Some(res))
 }
 
-#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -936,7 +936,7 @@ pub async fn store(
         Ok(Json(res))
 }
 
-#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
         req: &mut Request,
         depot: &mut Depot,
@@ -1021,7 +1021,7 @@ pub async fn update(
 
         Ok(Json(res))
 }
-#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
         req: &mut Request,
         depot: &mut Depot,
@@ -1055,7 +1055,7 @@ pub async fn delete(
         }))
 }
 
-#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 500))]
+#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn print_activity_plan(
     req: &mut Request,
     depot: &mut Depot,
@@ -1096,7 +1096,7 @@ pub async fn print_activity_plan(
     Ok(())
 }
 
-#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 500))]
+#[endpoint(tags("Academic - Student - Campaign - StudentActivity"), status_codes(200, 400, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn print_activity_result(
     req: &mut Request,
     depot: &mut Depot,

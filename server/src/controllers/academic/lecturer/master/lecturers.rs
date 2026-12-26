@@ -628,7 +628,7 @@ pub async fn index(
     }))
 }
 
-#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -724,7 +724,7 @@ pub async fn store(
         }))
 }
 
-#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
         req: &mut Request,
         depot: &mut Depot,
@@ -836,7 +836,7 @@ pub async fn update(
             ..Default::default()
         }))
 }
-#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
         req: &mut Request,
         depot: &mut Depot,
@@ -974,7 +974,7 @@ pub async fn get_teach_credit_chart_by_lecturer_id(
     load_lecturer_teach_credit_chart(lecturer_id, db).await
 }
 
-#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn get_teach_credit_chart(
     req: &mut Request,
     depot: &mut Depot,
@@ -995,7 +995,7 @@ pub async fn get_teach_credit_chart(
     Ok(Json(chart_data))
 }
 
-#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn get_yearly_credit_trends(
     req: &mut Request,
     depot: &mut Depot,
@@ -1016,7 +1016,7 @@ pub async fn get_yearly_credit_trends(
     Ok(Json(chart_data))
 }
 
-#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Lecturer - Master - Lecturer"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn get_teach_lecture_chart(
     req: &mut Request,
     depot: &mut Depot,

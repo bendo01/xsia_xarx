@@ -152,7 +152,7 @@ async fn group_unit_students_by<C: ColumnTrait>(
 
 /// Optimized unit (study program) chart endpoint using pure SeaORM `GROUP BY` and projected
 /// queries executed in parallel (zero raw SQL).
-#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500), parameters(("unit_id" = uuid::Uuid, Path)))]
 pub async fn overview(
     req: &mut Request,
     depot: &mut Depot,

@@ -324,7 +324,7 @@ fn notify_roster(meeting_id: Uuid, student_id: Uuid, attend_type: &AttendTypeOpt
 }
 
 /// Prints the attendance sheet of a class as PDF (`?filled=true` includes recorded attendance).
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn print_attendance(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Result<(), StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -349,7 +349,7 @@ pub async fn print_attendance(req: &mut Request, depot: &mut Depot, res: &mut Re
 }
 
 /// Prints the grade sheet of a class as PDF (`?filled=true` includes recorded marks).
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn print_grade(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Result<(), StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -374,7 +374,7 @@ pub async fn print_grade(req: &mut Request, depot: &mut Depot, res: &mut Respons
 }
 
 /// Downloads the grade sheet of a class as Excel (`?filled=true` includes recorded marks).
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn print_grade_xlsx(req: &mut Request, depot: &mut Depot, res: &mut Response) -> Result<(), StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -452,7 +452,7 @@ pub async fn meetings_index(req: &mut Request, depot: &mut Depot) -> Result<Json
 
 // ── Roster & manual attendance ───────────────────────────────────────────────
 
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn roster(req: &mut Request, depot: &mut Depot) -> Result<Json<RosterResponse>, StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -489,7 +489,7 @@ pub async fn roster(req: &mut Request, depot: &mut Depot) -> Result<Json<RosterR
 }
 
 /// Lecturer sets attendance statuses; every changed student is notified over WebSocket.
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn save_attendances(req: &mut Request, depot: &mut Depot) -> Result<Json<MessageResponse>, StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -567,7 +567,7 @@ pub async fn save_attendances(req: &mut Request, depot: &mut Depot) -> Result<Js
 
 // ── QR attendance ────────────────────────────────────────────────────────────
 
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 403, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn open_qr(req: &mut Request, depot: &mut Depot) -> Result<Json<QrTokenResponse>, StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -588,7 +588,7 @@ pub async fn open_qr(req: &mut Request, depot: &mut Depot) -> Result<Json<QrToke
     Ok(Json(QrTokenResponse { token, expires_in }))
 }
 
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 403, 404, 409, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 403, 404, 409, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn qr_token(req: &mut Request, depot: &mut Depot) -> Result<Json<QrTokenResponse>, StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;
@@ -601,7 +601,7 @@ pub async fn qr_token(req: &mut Request, depot: &mut Depot) -> Result<Json<QrTok
     Ok(Json(QrTokenResponse { token, expires_in }))
 }
 
-#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 403, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - TeachAttendance"), status_codes(200, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn close_qr(req: &mut Request, depot: &mut Depot) -> Result<Json<MessageResponse>, StatusError> {
     let db = db_of(depot)?;
     let scope = DataScope::resolve(&db, depot).await?;

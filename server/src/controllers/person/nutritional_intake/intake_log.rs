@@ -62,7 +62,7 @@ pub async fn index(
     }))
 }
 
-#[endpoint(tags("Person - NutritionalIntake - IntakeLog"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Person - NutritionalIntake - IntakeLog"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -135,7 +135,7 @@ pub async fn store(
     Ok(Json(IntakeLogResponse::from(item)))
 }
 
-#[endpoint(tags("Person - NutritionalIntake - IntakeLog"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Person - NutritionalIntake - IntakeLog"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
     req: &mut Request,
     depot: &mut Depot,
@@ -189,7 +189,7 @@ pub async fn update(
     Ok(Json(IntakeLogResponse::from(item)))
 }
 
-#[endpoint(tags("Person - NutritionalIntake - IntakeLog"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Person - NutritionalIntake - IntakeLog"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
     req: &mut Request,
     depot: &mut Depot,

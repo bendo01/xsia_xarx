@@ -149,7 +149,7 @@ fn build_student_trend(mut rows: Vec<RawSemesterRow>) -> Vec<StudentTrendPoint> 
 
 /// Optimized student chart endpoint using pure SeaORM projected queries in parallel
 /// (replaces 1 + 10 sequential `detail-activities` HTTP calls).
-#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500), parameters(("student_id" = uuid::Uuid, Path)))]
 pub async fn overview(
     req: &mut Request,
     depot: &mut Depot,

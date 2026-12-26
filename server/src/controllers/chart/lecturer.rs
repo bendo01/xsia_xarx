@@ -18,7 +18,7 @@ use crate::models::academic::student::final_assignment::transaction::advisers;
 use crate::services::auth::person_scope::readable_lecturer;
 
 /// Optimized lecturer chart endpoint using pure SeaORM projected queries in parallel.
-#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Charts"), status_codes(200, 400, 404, 500), parameters(("lecturer_id" = uuid::Uuid, Path)))]
 pub async fn overview(
     req: &mut Request,
     depot: &mut Depot,

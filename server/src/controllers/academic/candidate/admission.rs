@@ -604,14 +604,14 @@ pub async fn unit_options(req: &mut Request, depot: &mut Depot) -> Result<Json<A
 // Authenticated candidate self-service endpoints
 // ==============================================
 
-#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn status(req: &mut Request, depot: &mut Depot) -> Result<Json<AdmissionStatusResponse>, StatusError> {
     let db = get_db(depot)?;
     let candidate = owned_candidate(req, depot, &db).await?;
     Ok(Json(build_status(&db, &candidate).await?))
 }
 
-#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn save_unit(req: &mut Request, depot: &mut Depot) -> Result<Json<AdmissionStatusResponse>, StatusError> {
     let db = get_db(depot)?;
     let candidate = owned_candidate(req, depot, &db).await?;
@@ -700,7 +700,7 @@ pub async fn save_unit(req: &mut Request, depot: &mut Depot) -> Result<Json<Admi
     Ok(Json(build_status(&db, &candidate).await?))
 }
 
-#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn save_family_card(req: &mut Request, depot: &mut Depot) -> Result<Json<AdmissionStatusResponse>, StatusError> {
     let db = get_db(depot)?;
     let candidate = owned_candidate(req, depot, &db).await?;
@@ -748,7 +748,7 @@ pub async fn save_family_card(req: &mut Request, depot: &mut Depot) -> Result<Js
     Ok(Json(build_status(&db, &candidate).await?))
 }
 
-#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn store_family_member(req: &mut Request, depot: &mut Depot) -> Result<Json<AdmissionStatusResponse>, StatusError> {
     let db = get_db(depot)?;
     let candidate = owned_candidate(req, depot, &db).await?;
@@ -862,7 +862,7 @@ pub async fn store_family_member(req: &mut Request, depot: &mut Depot) -> Result
     Ok(Json(build_status(&db, &candidate).await?))
 }
 
-#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path), ("member_id" = uuid::Uuid, Path)))]
 pub async fn delete_family_member(req: &mut Request, depot: &mut Depot) -> Result<Json<AdmissionStatusResponse>, StatusError> {
     let db = get_db(depot)?;
     let candidate = owned_candidate(req, depot, &db).await?;
@@ -886,7 +886,7 @@ pub async fn delete_family_member(req: &mut Request, depot: &mut Depot) -> Resul
     Ok(Json(build_status(&db, &candidate).await?))
 }
 
-#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Candidate - Admission"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path), ("archive_type_id" = uuid::Uuid, Path)))]
 pub async fn upload_archive(req: &mut Request, depot: &mut Depot) -> Result<Json<AdmissionStatusResponse>, StatusError> {
     let db = get_db(depot)?;
     let candidate = owned_candidate(req, depot, &db).await?;

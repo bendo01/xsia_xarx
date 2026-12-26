@@ -29,7 +29,7 @@ fn teach_id(req: &Request) -> Result<Uuid, StatusError> {
         .ok_or_else(|| StatusError::bad_request().brief("Invalid UUID format"))
 }
 
-#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(req: &mut Request, depot: &mut Depot) -> Result<Json<GradeSheetResponse>, StatusError> {
     let db = database(depot)?;
     let scope = DataScope::resolve(db, depot).await?;
@@ -38,7 +38,7 @@ pub async fn show(req: &mut Request, depot: &mut Depot) -> Result<Json<GradeShee
 }
 
 /// Saves component marks; the final mark and grade of each row follow from them.
-#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 409, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 409, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn save(req: &mut Request, depot: &mut Depot) -> Result<Json<SaveGradeSheetResponse>, StatusError> {
     let db = database(depot)?;
     let scope = DataScope::resolve(db, depot).await?;
@@ -60,7 +60,7 @@ pub async fn save(req: &mut Request, depot: &mut Depot) -> Result<Json<SaveGrade
 }
 
 /// Makes every grade of the class final. A lecturer cannot undo this.
-#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 409, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 409, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn finalise(req: &mut Request, depot: &mut Depot) -> Result<Json<GradeSheetResponse>, StatusError> {
     let db = database(depot)?;
     let scope = DataScope::resolve(db, depot).await?;
@@ -73,7 +73,7 @@ pub async fn finalise(req: &mut Request, depot: &mut Depot) -> Result<Json<Grade
 }
 
 /// Gives a class without components the ones its course plans, otherwise the standard five.
-#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 409, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Teach"), status_codes(200, 400, 403, 404, 409, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn seed_components(req: &mut Request, depot: &mut Depot) -> Result<Json<GradeSheetResponse>, StatusError> {
     let db = database(depot)?;
     let scope = DataScope::resolve(db, depot).await?;

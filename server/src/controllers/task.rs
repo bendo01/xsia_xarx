@@ -119,7 +119,7 @@ pub async fn list_jobs(depot: &mut Depot) -> Result<Json<Vec<TaskJobSummary>>, S
 }
 
 /// Fetch one task job's current state and recorded progress event history.
-#[endpoint(tags("Tasks"), status_codes(200, 400, 403, 404))]
+#[endpoint(tags("Tasks"), status_codes(200, 400, 403, 404), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show_job(req: &mut Request, depot: &mut Depot) -> Result<Json<TaskJobSnapshot>, StatusError> {
     require_administrator(depot)?;
     let id = req

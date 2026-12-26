@@ -137,7 +137,7 @@ pub async fn index(
     }))
 }
 
-#[endpoint(tags("Academic - Campaign - Transaction - Activity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Activity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -272,7 +272,7 @@ pub async fn store(
         }))
 }
 
-#[endpoint(tags("Academic - Campaign - Transaction - Activity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Activity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
         req: &mut Request,
         depot: &mut Depot,
@@ -381,7 +381,7 @@ pub async fn update(
             academic_year_name: None,
         }))
 }
-#[endpoint(tags("Academic - Campaign - Transaction - Activity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Campaign - Transaction - Activity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
         req: &mut Request,
         depot: &mut Depot,

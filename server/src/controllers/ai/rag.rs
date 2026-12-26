@@ -427,7 +427,7 @@ async fn finish_exchange(
 }
 
 /// Rates an answer (1 good, -1 bad, 0 clear) with an optional note.
-#[endpoint(tags("AI - RAG"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("AI - RAG"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn feedback(req: &mut Request, depot: &mut Depot) -> Result<Json<serde_json::Value>, StatusError> {
     require_administrator(depot)?;
     let db = depot.get_typed::<DatabaseConnection>().map_err(|_| {
@@ -512,7 +512,7 @@ async fn own_conversation(
 }
 
 /// A conversation's turns: each question with its answer, the sources it was given and its rating
-#[endpoint(tags("AI - RAG"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("AI - RAG"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn conversation_turns(req: &mut Request, depot: &mut Depot) -> Result<Json<serde_json::Value>, StatusError> {
     require_administrator(depot)?;
     let db = depot.get_typed::<DatabaseConnection>().map_err(|_| {
@@ -570,7 +570,7 @@ pub async fn conversation_turns(req: &mut Request, depot: &mut Depot) -> Result<
 }
 
 /// Removes a conversation from the history (soft delete; its messages stay in the table)
-#[endpoint(tags("AI - RAG"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("AI - RAG"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete_conversation(req: &mut Request, depot: &mut Depot) -> Result<Json<serde_json::Value>, StatusError> {
     require_administrator(depot)?;
     let db = depot.get_typed::<DatabaseConnection>().map_err(|_| {

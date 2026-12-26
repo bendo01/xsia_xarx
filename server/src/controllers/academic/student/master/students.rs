@@ -929,7 +929,7 @@ pub async fn find_student_response_by_id_ext(
     }))
 }
 
-#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -1014,7 +1014,7 @@ pub async fn store(
         Ok(Json(res))
 }
 
-#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 403, 404, 500))]
+#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 403, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
         req: &mut Request,
         depot: &mut Depot,
@@ -1124,7 +1124,7 @@ pub async fn update(
 
         Ok(Json(res))
 }
-#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
         req: &mut Request,
         depot: &mut Depot,
@@ -1162,7 +1162,7 @@ pub async fn delete(
         }))
 }
 
-#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 500))]
+#[endpoint(tags("Academic - Student - Master - Student"), status_codes(200, 400, 500), parameters(("unit_id" = uuid::Uuid, Path)))]
 pub async fn get_students_by_unit(
     req: &mut Request,
     depot: &mut Depot,

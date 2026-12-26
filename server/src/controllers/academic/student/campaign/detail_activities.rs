@@ -449,7 +449,7 @@ pub async fn index(
     }))
 }
 
-#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn show(
     req: &mut Request,
     depot: &mut Depot,
@@ -613,7 +613,7 @@ pub async fn store(
         )))
 }
 
-#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn update(
         req: &mut Request,
         depot: &mut Depot,
@@ -715,7 +715,7 @@ pub async fn update(
             &students_map,
         )))
 }
-#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500), parameters(("id" = uuid::Uuid, Path)))]
 pub async fn delete(
         req: &mut Request,
         depot: &mut Depot,
@@ -819,7 +819,7 @@ pub async fn option_select(
 
 /// The classes a student may take in the semester `activity_id` (a `student_activities` id), with
 /// the reason when one cannot be taken. `store` enforces the same rules.
-#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500))]
+#[endpoint(tags("Academic - Student - Campaign - DetailActivity"), status_codes(200, 400, 404, 500), parameters(("activity_id" = uuid::Uuid, Path)))]
 pub async fn offerings(req: &mut Request, depot: &mut Depot) -> Result<Json<OfferingsResponse>, StatusError> {
     let db = depot.get_typed::<DatabaseConnection>().map_err(|_| {
         StatusError::internal_server_error().brief("Database connection missing")
