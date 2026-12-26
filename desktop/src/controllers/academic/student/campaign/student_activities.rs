@@ -2,7 +2,7 @@
 
 use crate::controllers::AppController;
 use crate::controllers::academic::student::master::students::identity;
-use crate::controllers::list::{Cursor, ListError};
+use crate::controllers::list::{Cursor, ListError, resolve_institution};
 use crate::dtos::academic::student::{SemesterActivity, newest_first};
 use crate::dtos::common::Page;
 use crate::library::files;
@@ -43,6 +43,26 @@ pub fn activities(
         let page = cursor.page.to_string();
         let query = [("student_id", student_id.as_str()), ("page", page.as_str()), ("page_size", PAGE_SIZE)];
         Ok(api.get("academic/student/campaign/student-activities", &query)?)
+    }
+}
+
+/// Semester activities (KRS/KHS records) of every student in the institution.
+pub fn institution_activities(staff_id: Option<String>) -> impl Fn(&ApiClient, &Cursor) -> Result<Page<SemesterActivity>, ListError> + Send + Sync {
+    let resolved: OnceLock<String> = OnceLock::new();
+    move |api, cursor| {
+        let institution_id = resolve_institution(api, &resolved, staff_id.as_deref())?;
+        let page = cursor.page.to_string();
+        let mut query = vec![
+            ("institution_id", institution_id.as_str()),
+            ("page", page.as_str()),
+            ("page_size", PAGE_SIZE),
+            ("sort_by", "student_code"),
+            ("sort_dir", "asc"),
+        ];
+        if !cursor.search.is_empty() {
+            query.push(("search", cursor.search.as_str()));
+        }
+        Ok(api.get(ACTIVITIES, &query)?)
     }
 }
 
@@ -199,5 +219,22 @@ mod tests {
     fn each_document_has_its_endpoint() {
         assert_eq!(Document::StudyPlan.endpoint("a1"), "academic/student/campaign/student-activities/print_activity_plan/a1");
         assert_eq!(Document::StudyResult.endpoint("a1"), "academic/student/campaign/student-activities/print_activity_result/a1");
+    }
+
+    #[test]
+    fn institution_activities_scope_by_institution_and_search() {
+        let (base, server) = serve(&[
+            ("200 OK", r#"{"unit_id":"aa-01"}"#),
+            ("200 OK", r#"{"institution_id":"bb-02"}"#),
+            ("200 OK", page(r#"{"id":"a1","student_code":"2401","student_name":"Budi","academic_year_name":"2024 Ganjil","total_credit":20.0,"cumulative_index":3.5,"grand_cumulative_index":3.4,"status_name":"Aktif","is_lock":true}"#)),
+        ]);
+        let fetch = institution_activities(Some("dd-04".into()));
+        let res = fetch(&ApiClient::with_base(base), &Cursor { search: "budi".into(), page: 1 }).unwrap();
+        let requests = server.join().unwrap();
+        assert!(requests[2].contains("institution_id=bb-02"), "{}", requests[2]);
+        assert!(requests[2].contains("search=budi"), "{}", requests[2]);
+        assert!(requests[2].contains("sort_by=student_code"), "{}", requests[2]);
+        assert_eq!(res.data[0].student_code.as_deref(), Some("2401"));
+        assert_eq!(res.data[0].student_name.as_deref(), Some("Budi"));
     }
 }

@@ -5,13 +5,16 @@ use crate::controllers::academic::lecturer::master::lecturers::LecturerProfileCo
 use crate::controllers::academic::student::master::students::StudentController;
 use crate::library::i18n::Msg;
 use crate::models::navigation::{Screen, menu};
+use crate::views::academic::candidate::master::candidates;
 use crate::views::academic::lecturer::master::lecturer_profile::lecturer_panel;
 use crate::views::academic::lecturer::master::teaching::TeachingView;
 use crate::views::academic::student::adviser::counsellors;
 use crate::views::academic::student::campaign::attendance_scan::ScanView;
-use crate::views::academic::student::campaign::student_activities::ActivitiesView;
+use crate::views::academic::student::campaign::student_activities::{self, ActivitiesView};
 use crate::views::academic::student::master::{student_profile::student_panel, students};
+use crate::views::auth::change_password::ChangePasswordView;
 use crate::views::components::widgets::{button, note};
+use crate::views::institution::master::{employees, units};
 use gpui::{AnyView, AppContext, Context, Entity, FontWeight, Subscription, Window, anchored, colors::Colors, deferred, div, prelude::*, px};
 
 enum Content {
@@ -66,7 +69,12 @@ impl ShellView {
             Screen::StudentAttendance => (Content::View(cx.new(|cx| ScanView::new(app.clone(), cx)).into()), None),
             Screen::StudentAdvisers => (Content::View(counsellors::advisers(app, cx)), None),
             Screen::StudentDirectory => (Content::View(students::admitted_students(app, cx)), None),
+            Screen::RectUnits => (Content::View(units::institution_units(app, cx)), None),
             Screen::RectStudents => (Content::View(students::institution_students(app, cx)), None),
+            Screen::RectStudentActivities => (Content::View(student_activities::institution_activities(app, cx)), None),
+            Screen::RectCandidates => (Content::View(candidates::institution_candidates(app, cx)), None),
+            Screen::RectEmployees => (Content::View(employees::institution_employees(app, cx)), None),
+            Screen::ChangePassword => (Content::View(cx.new(|cx| ChangePasswordView::new(app.clone(), cx)).into()), None),
             _ => (Content::Placeholder, None),
         }
     }

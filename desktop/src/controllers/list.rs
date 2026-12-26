@@ -1,11 +1,23 @@
 //! Paged, searchable, read-only lists. One controller serves every such screen.
 
+use crate::config::fallback_institution_id;
 use crate::controllers::AppController;
 use crate::library::i18n::{Lang, Msg};
 use crate::dtos::common::Page;
 use crate::services::api::{ApiClient, ApiError};
+use crate::services::institution;
 use gpui::{AppContext, Context, Entity, Task};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+/// Resolves and caches the active rectorat role's institution id for paged list fetchers.
+pub fn resolve_institution(api: &ApiClient, resolved: &OnceLock<String>, staff_id: Option<&str>) -> Result<String, ListError> {
+    if let Some(id) = resolved.get() {
+        return Ok(id.clone());
+    }
+    let found = institution::resolve(api, staff_id, fallback_institution_id().as_deref())?;
+    let id = found.ok_or(ListError::NoInstitution)?;
+    Ok(resolved.get_or_init(|| id).clone())
+}
 
 /// Which part of the list is wanted.
 #[derive(Debug, Clone, PartialEq, Eq)]

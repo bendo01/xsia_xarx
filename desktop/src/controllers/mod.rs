@@ -3,6 +3,7 @@
 pub mod academic;
 pub mod app;
 pub mod auth;
+pub mod institution;
 pub mod list;
 
 pub use app::{AppController, Route};

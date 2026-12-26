@@ -3,32 +3,48 @@
 
 use crate::library::i18n::{Lang, Msg};
 use gpui::{
-    ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
-    Render, Window, colors::Colors, div, prelude::*,
+    ClipboardItem, Context, ElementId, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    Render, SharedString, Window, colors::Colors, div, prelude::*,
 };
 
 pub struct Submit;
 
 pub struct PasswordField {
+    id: &'static str,
     value: String,
     visible: bool,
     focus: FocusHandle,
     lang: Lang,
+    placeholder: Option<SharedString>,
 }
 
 impl EventEmitter<Submit> for PasswordField {}
 
 impl PasswordField {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        Self { value: String::new(), visible: false, focus: cx.focus_handle(), lang: Lang::default() }
+        Self::with_id("password", cx)
+    }
+
+    pub fn with_id(id: &'static str, cx: &mut Context<Self>) -> Self {
+        Self { id, value: String::new(), visible: false, focus: cx.focus_handle(), lang: Lang::default(), placeholder: None }
     }
 
     pub fn value(&self) -> &str {
         &self.value
     }
 
+    pub fn clear(&mut self, cx: &mut Context<Self>) {
+        self.value.clear();
+        cx.notify();
+    }
+
     pub fn set_lang(&mut self, lang: Lang, cx: &mut Context<Self>) {
         self.lang = lang;
+        cx.notify();
+    }
+
+    pub fn set_placeholder(&mut self, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.placeholder = Some(placeholder.into());
         cx.notify();
     }
 }
@@ -49,6 +65,7 @@ impl Render for PasswordField {
             "•".repeat(self.value.chars().count())
         };
         let empty = self.value.is_empty();
+        let placeholder = self.placeholder.clone().unwrap_or_else(|| Msg::Password.text(self.lang).into());
 
         div()
             .flex()
@@ -63,7 +80,7 @@ impl Render for PasswordField {
             .bg(colors.container)
             .child(
                 div()
-                    .id("password-input")
+                    .id(ElementId::from((self.id, 0usize)))
                     .flex_1()
                     .track_focus(&self.focus)
                     .cursor_text()
@@ -91,14 +108,14 @@ impl Render for PasswordField {
                         cx.notify();
                     }))
                     .child(if empty {
-                        Msg::Password.text(self.lang).to_string()
+                        placeholder.to_string()
                     } else {
                         shown + if focused { "▏" } else { "" }
                     }),
             )
             .child(
                 div()
-                    .id("password-toggle")
+                    .id(ElementId::from((self.id, 1usize)))
                     .text_sm()
                     .text_color(colors.disabled)
                     .cursor_pointer()

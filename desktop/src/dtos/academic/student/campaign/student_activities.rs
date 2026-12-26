@@ -27,6 +27,12 @@ pub struct SemesterActivity {
     #[serde(default)]
     pub academic_year_name: Option<String>,
     #[serde(default)]
+    pub student_code: Option<String>,
+    #[serde(default)]
+    pub student_name: Option<String>,
+    #[serde(default)]
+    pub unit_name: Option<String>,
+    #[serde(default)]
     pub status_name: Option<String>,
     /// A locked semester takes no changes
     #[serde(default)]

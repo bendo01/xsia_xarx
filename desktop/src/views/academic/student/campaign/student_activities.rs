@@ -8,7 +8,41 @@ use crate::views::academic::student::campaign::detail_activities::EnrollmentView
 use crate::views::components::list_screen::{ListLayout, ListScreen, Opened};
 use crate::views::components::helpers::{column, dash, who};
 use crate::views::components::widgets::{button, note};
-use gpui::{AppContext, Context, Div, Entity, FontWeight, Subscription, Window, colors::Colors, div, prelude::*};
+use gpui::{AnyView, AppContext, Context, Div, Entity, FontWeight, Subscription, Window, colors::Colors, div, prelude::*};
+
+pub fn institution_activities<V: 'static>(app: &Entity<AppController>, cx: &mut Context<V>) -> AnyView {
+    let (_, staff_id) = who(app, cx);
+    let layout = ListLayout {
+        columns: |lang| {
+            vec![
+                column(Msg::StudentNumber, lang, Some(130.)),
+                column(Msg::Student, lang, None),
+                column(Msg::Semester, lang, Some(180.)),
+                column(Msg::Credits, lang, Some(60.)),
+                column(Msg::SemesterGpa, lang, Some(60.)),
+                column(Msg::CumulativeGpa, lang, Some(60.)),
+                column(Msg::Status, lang, Some(110.)),
+                column(Msg::LockStatus, lang, Some(90.)),
+            ]
+        },
+        cells: |_, a: &SemesterActivity, lang| {
+            vec![
+                dash(a.student_code.as_ref()),
+                dash(a.student_name.as_ref()),
+                a.title().to_owned(),
+                credits(a.total_credit),
+                format!("{:.2}", a.cumulative_index),
+                format!("{:.2}", a.cumulative_gpa()),
+                dash(a.status_name.as_ref()),
+                if a.is_lock.unwrap_or(false) { Msg::Locked } else { Msg::Unlocked }.text(lang).to_owned(),
+            ]
+        },
+        search: Some(Msg::SearchStudent),
+        open: None,
+        empty: Msg::NoActivity,
+    };
+    cx.new(|cx| ListScreen::new(app.clone(), layout, data::institution_activities(staff_id), cx)).into()
+}
 
 struct Detail {
     semester: SemesterActivity,

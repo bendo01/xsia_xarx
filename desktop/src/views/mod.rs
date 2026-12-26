@@ -3,6 +3,7 @@
 pub mod academic;
 pub mod auth;
 pub mod components;
+pub mod institution;
 pub mod layout;
 
 pub use layout::root::RootView;
