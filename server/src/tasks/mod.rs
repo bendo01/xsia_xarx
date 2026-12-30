@@ -4,6 +4,7 @@ use sea_orm::DatabaseConnection;
 pub mod compliance;
 pub mod example;
 pub mod feeder_dikti;
+pub mod location;
 pub mod nutritional_intake;
 pub mod progress;
 pub mod rag;
@@ -40,6 +41,11 @@ pub trait Task: Send + Sync {
 pub fn get_tasks() -> Vec<Box<dyn Task>> {
     vec![
         Box::new(example::ExampleTask),
+        Box::new(location::sync_all::SyncAllTask),
+        Box::new(location::sync_provinces::SyncProvincesTask),
+        Box::new(location::sync_regencies::SyncRegenciesTask),
+        Box::new(location::sync_sub_districts::SyncSubDistrictsTask),
+        Box::new(location::sync_villages::SyncVillagesTask),
         Box::new(utilities::utility_04_sync_permissions::SyncPermissionsTask),
         Box::new(utilities::utility_02_route_list::RouteListTask),
         Box::new(utilities::utility_13_generate_permission_from_route::GeneratePermissionFromRouteTask),
