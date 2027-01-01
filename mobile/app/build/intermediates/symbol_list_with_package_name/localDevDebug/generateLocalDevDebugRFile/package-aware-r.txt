@@ -1,0 +1,4 @@
+com.xsiaxarx.mobile
+string app_name
+style Theme_XsiaXarxMobile
+xml network_security_config

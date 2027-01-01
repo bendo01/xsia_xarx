@@ -1,0 +1,11 @@
+com.xsiaxarx.mobile.app-localDev-0 /home/bendo01/Projects/xsia_xarx/mobile/app/build/generated/res/pngs/localDev/debug
+com.xsiaxarx.mobile.app-localDev-1 /home/bendo01/Projects/xsia_xarx/mobile/app/build/generated/res/resValues/localDev/debug
+com.xsiaxarx.mobile.app-updated_navigation_xml-2 /home/bendo01/Projects/xsia_xarx/mobile/app/build/generated/updated_navigation_xml/localDevDebug
+com.xsiaxarx.mobile.app-packageLocalDevDebugResources-3 /home/bendo01/Projects/xsia_xarx/mobile/app/build/intermediates/incremental/localDevDebug/packageLocalDevDebugResources/merged.dir
+com.xsiaxarx.mobile.app-packageLocalDevDebugResources-4 /home/bendo01/Projects/xsia_xarx/mobile/app/build/intermediates/incremental/localDevDebug/packageLocalDevDebugResources/stripped.dir
+com.xsiaxarx.mobile.app-localDevDebug-5 /home/bendo01/Projects/xsia_xarx/mobile/app/build/intermediates/merged_res/localDevDebug/mergeLocalDevDebugResources
+com.xsiaxarx.mobile.app-debug-6 /home/bendo01/Projects/xsia_xarx/mobile/app/src/debug/res
+com.xsiaxarx.mobile.app-localDev-7 /home/bendo01/Projects/xsia_xarx/mobile/app/src/localDev/res
+com.xsiaxarx.mobile.app-localDevDebug-8 /home/bendo01/Projects/xsia_xarx/mobile/app/src/localDevDebug/res
+com.xsiaxarx.mobile.app-main-9 /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/res
+gradleHome-0 /home/bendo01/.gradle

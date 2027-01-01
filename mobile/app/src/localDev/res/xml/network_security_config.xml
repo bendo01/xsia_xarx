@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Local Dev flavor only: permit HTTP so emulator (10.0.2.2) and LAN devices (192.168.x.x) can reach local server.
+         Production uses app/src/main/res/xml/network_security_config.xml (HTTPS only). -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

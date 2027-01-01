@@ -1,0 +1,318 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:2:1-23:12
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:2:1-23:12
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:2:1-23:12
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:2:1-23:12
+MERGED from [androidx.compose.material3:material3-android:1.3.2] /home/bendo01/.gradle/caches/9.6.0/transforms/e44dace44b4fb6c4118d635d2345bc28/transformed/material3-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.compose.material:material-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/0eefdf352f12b0c1193033f314030001/transformed/material/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.animation:animation-core-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/470735bcf04141f30dbe4053e63c63d4/transformed/animation-core/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.material:material-ripple-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/775d1e8635fae145d830d02e912c4153/transformed/material-ripple/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.animation:animation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d5dda837d749717825750fa608b98beb/transformed/animation/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.foundation:foundation-layout-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/29a1053a93b09f4b12062d00cf8bf657/transformed/foundation-layout/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.foundation:foundation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/975426e9dced320aa792cd30c374481d/transformed/foundation-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-tooling-data-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/db86f96f791650a5602fcb06c2d35f95/transformed/ui-tooling-data/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-unit-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/285b7778157424c65dd2bd0534812743/transformed/ui-unit/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-geometry-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/7c90875e13981d65352e366d85558d8f/transformed/ui-geometry/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-util-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/4f5e35fdb233b4f51d7fd6ea317cacea/transformed/ui-util/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-text-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/7bf123be5ba4f117bc7bf2832bf6209e/transformed/ui-text/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-tooling-preview-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/47236b75a6c6d47a1ecaeb1431b1a905/transformed/ui-tooling-preview/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:17:1-28:12
+MERGED from [androidx.compose.ui:ui-graphics-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/0175e23522b47b36c36fd6d3fb473d13/transformed/ui-graphics-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.material:material-icons-extended-android:1.7.8] /home/bendo01/.gradle/caches/9.6.0/transforms/d59f01af779ff99312ddefc4c30a8f66/transformed/material-icons-extended-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.material:material-icons-core-android:1.7.8] /home/bendo01/.gradle/caches/9.6.0/transforms/0f7b361a1091483402fc8b596bba1b93/transformed/material-icons-core-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.ui:ui-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/be4b467e0ee32700a64bec062d7636e0/transformed/ui-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.activity:activity-ktx:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/0680f3e2f5b727d2f44a20d8fd7f5328/transformed/activity-ktx-1.11.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.activity:activity:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/a18c8ef8a09d8f26abda596085aed130/transformed/activity-1.11.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.activity:activity-compose:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/3bc463739b439998b5dd53aab3ec912f/transformed/activity-compose-1.11.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.autofill:autofill:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/b80bbf697bb0d0143c12aef76df0fd71/transformed/autofill-1.0.0/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.graphics:graphics-path:1.0.1] /home/bendo01/.gradle/caches/9.6.0/transforms/14ed93b06b2392f0550f4e72fc920350/transformed/graphics-path-1.0.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:17:1-35:12
+MERGED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:17:1-30:12
+MERGED from [androidx.compose.runtime:runtime-annotation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/b5ec61ecfe80a3fc66c895b441359d51/transformed/runtime-annotation/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.savedstate:savedstate-ktx:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/36793ea240b227d33508165bb6d92d91/transformed/savedstate-ktx-1.3.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.savedstate:savedstate-android:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/54fc3cb3030991ef4843051c9bfee8b3/transformed/savedstate-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.savedstate:savedstate-compose-android:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/e056a9b69b38ddcfdeab5a720bbd8a13/transformed/savedstate-compose-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.runtime:runtime-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/851f3f762cdd8716d49ca2114938fa1a/transformed/runtime/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.compose.runtime:runtime-saveable-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/f08e5a8ffb08106ae0e2fb8ced4d8dd8/transformed/runtime-saveable/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:17:1-35:12
+MERGED from [androidx.lifecycle:lifecycle-runtime-compose-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/52d9d965a97aafdcb50f12687759a35d/transformed/lifecycle-runtime-compose-release/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-livedata-core:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/b43532b61c904cb29e36f582f3f6008a/transformed/lifecycle-livedata-core-2.9.4/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/824b37210eb106cc581faf74df5301d9/transformed/lifecycle-viewmodel-ktx-2.9.4/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/95b995b5a1464aa7c0ed37dad62e1aa3/transformed/lifecycle-viewmodel-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.lifecycle:lifecycle-runtime-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/409238193738d4f0aa5faf4a9a8f07bc/transformed/lifecycle-runtime-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.lifecycle:lifecycle-runtime-ktx-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/87c21655e441af8bce2b339f2d400daa/transformed/lifecycle-runtime-ktx/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/387c63263d7935ae4f11e5f53afc0603/transformed/lifecycle-viewmodel-savedstate-release/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.customview:customview-poolingcontainer:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/7a5ddcbf32b2a74630cba11116b5599a/transformed/customview-poolingcontainer-1.0.0/AndroidManifest.xml:17:1-23:12
+MERGED from [androidx.core:core-ktx:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/ce9ee346074bfbbfe207105282905471/transformed/core-ktx-1.17.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.annotation:annotation-experimental:1.4.1] /home/bendo01/.gradle/caches/9.6.0/transforms/81ee801923d252cef8b4c0b32ed91ac3/transformed/annotation-experimental-1.4.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.core:core-viewtree:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/e73a35e54266916966d77e2d00e0442b/transformed/core-viewtree-1.0.0/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.interpolator:interpolator:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/c533669a9f38a2ade45d3e8967a8dca0/transformed/interpolator-1.0.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:17:1-55:12
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:17:1-33:12
+MERGED from [androidx.tracing:tracing:1.2.0] /home/bendo01/.gradle/caches/9.6.0/transforms/d4fd31573c0a010604b64a62fffc8b5d/transformed/tracing-1.2.0/AndroidManifest.xml:17:1-22:12
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d6fd3f889bb6448dcf10d0cc9a7a5431/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:17:1-27:12
+MERGED from [androidx.arch.core:core-runtime:2.2.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bb40cee3c3a90e778be636eac620c20a/transformed/core-runtime-2.2.0/AndroidManifest.xml:17:1-22:12
+	package
+		INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:2:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:4:5-67
+	android:name
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:4:22-64
+application
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:6:5-21:19
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:6:5-21:19
+MERGED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:22:5-26:19
+MERGED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:22:5-26:19
+MERGED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:28:5-89
+MERGED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:28:5-89
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:23:5-33:19
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:23:5-53:19
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:23:5-53:19
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:25:5-31:19
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:25:5-31:19
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d6fd3f889bb6448dcf10d0cc9a7a5431/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:24:5-25:19
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d6fd3f889bb6448dcf10d0cc9a7a5431/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:24:5-25:19
+	android:extractNativeLibs
+		INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+	android:appComponentFactory
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:28:18-86
+	android:supportsRtl
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:10:9-35
+	android:label
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:8:9-41
+	android:allowBackup
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:7:9-35
+	android:theme
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:11:9-52
+	android:networkSecurityConfig
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:9:9-69
+activity#com.xsiaxarx.mobile.MainActivity
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:12:9-20:20
+	android:exported
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:14:13-36
+	android:theme
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:15:13-56
+	android:name
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:13:13-41
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:16:13-19:29
+action#android.intent.action.MAIN
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:17:17-69
+	android:name
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:17:25-66
+category#android.intent.category.LAUNCHER
+ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:18:17-77
+	android:name
+		ADDED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml:18:27-74
+uses-sdk
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+MERGED from [androidx.compose.material3:material3-android:1.3.2] /home/bendo01/.gradle/caches/9.6.0/transforms/e44dace44b4fb6c4118d635d2345bc28/transformed/material3-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.material3:material3-android:1.3.2] /home/bendo01/.gradle/caches/9.6.0/transforms/e44dace44b4fb6c4118d635d2345bc28/transformed/material3-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.material:material-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/0eefdf352f12b0c1193033f314030001/transformed/material/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/0eefdf352f12b0c1193033f314030001/transformed/material/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-core-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/470735bcf04141f30dbe4053e63c63d4/transformed/animation-core/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-core-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/470735bcf04141f30dbe4053e63c63d4/transformed/animation-core/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-ripple-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/775d1e8635fae145d830d02e912c4153/transformed/material-ripple/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-ripple-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/775d1e8635fae145d830d02e912c4153/transformed/material-ripple/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d5dda837d749717825750fa608b98beb/transformed/animation/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.animation:animation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d5dda837d749717825750fa608b98beb/transformed/animation/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-layout-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/29a1053a93b09f4b12062d00cf8bf657/transformed/foundation-layout/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-layout-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/29a1053a93b09f4b12062d00cf8bf657/transformed/foundation-layout/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/975426e9dced320aa792cd30c374481d/transformed/foundation-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.foundation:foundation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/975426e9dced320aa792cd30c374481d/transformed/foundation-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-tooling-data-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/db86f96f791650a5602fcb06c2d35f95/transformed/ui-tooling-data/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-tooling-data-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/db86f96f791650a5602fcb06c2d35f95/transformed/ui-tooling-data/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-unit-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/285b7778157424c65dd2bd0534812743/transformed/ui-unit/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-unit-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/285b7778157424c65dd2bd0534812743/transformed/ui-unit/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-geometry-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/7c90875e13981d65352e366d85558d8f/transformed/ui-geometry/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-geometry-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/7c90875e13981d65352e366d85558d8f/transformed/ui-geometry/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-util-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/4f5e35fdb233b4f51d7fd6ea317cacea/transformed/ui-util/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-util-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/4f5e35fdb233b4f51d7fd6ea317cacea/transformed/ui-util/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-text-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/7bf123be5ba4f117bc7bf2832bf6209e/transformed/ui-text/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-text-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/7bf123be5ba4f117bc7bf2832bf6209e/transformed/ui-text/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-tooling-preview-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/47236b75a6c6d47a1ecaeb1431b1a905/transformed/ui-tooling-preview/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.ui:ui-tooling-preview-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/47236b75a6c6d47a1ecaeb1431b1a905/transformed/ui-tooling-preview/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.ui:ui-graphics-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/0175e23522b47b36c36fd6d3fb473d13/transformed/ui-graphics-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-graphics-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/0175e23522b47b36c36fd6d3fb473d13/transformed/ui-graphics-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-icons-extended-android:1.7.8] /home/bendo01/.gradle/caches/9.6.0/transforms/d59f01af779ff99312ddefc4c30a8f66/transformed/material-icons-extended-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-icons-extended-android:1.7.8] /home/bendo01/.gradle/caches/9.6.0/transforms/d59f01af779ff99312ddefc4c30a8f66/transformed/material-icons-extended-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-icons-core-android:1.7.8] /home/bendo01/.gradle/caches/9.6.0/transforms/0f7b361a1091483402fc8b596bba1b93/transformed/material-icons-core-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.material:material-icons-core-android:1.7.8] /home/bendo01/.gradle/caches/9.6.0/transforms/0f7b361a1091483402fc8b596bba1b93/transformed/material-icons-core-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/be4b467e0ee32700a64bec062d7636e0/transformed/ui-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.ui:ui-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/be4b467e0ee32700a64bec062d7636e0/transformed/ui-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-ktx:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/0680f3e2f5b727d2f44a20d8fd7f5328/transformed/activity-ktx-1.11.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-ktx:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/0680f3e2f5b727d2f44a20d8fd7f5328/transformed/activity-ktx-1.11.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/a18c8ef8a09d8f26abda596085aed130/transformed/activity-1.11.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.activity:activity:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/a18c8ef8a09d8f26abda596085aed130/transformed/activity-1.11.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.activity:activity-compose:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/3bc463739b439998b5dd53aab3ec912f/transformed/activity-compose-1.11.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.activity:activity-compose:1.11.0] /home/bendo01/.gradle/caches/9.6.0/transforms/3bc463739b439998b5dd53aab3ec912f/transformed/activity-compose-1.11.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.autofill:autofill:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/b80bbf697bb0d0143c12aef76df0fd71/transformed/autofill-1.0.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.autofill:autofill:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/b80bbf697bb0d0143c12aef76df0fd71/transformed/autofill-1.0.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.graphics:graphics-path:1.0.1] /home/bendo01/.gradle/caches/9.6.0/transforms/14ed93b06b2392f0550f4e72fc920350/transformed/graphics-path-1.0.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.graphics:graphics-path:1.0.1] /home/bendo01/.gradle/caches/9.6.0/transforms/14ed93b06b2392f0550f4e72fc920350/transformed/graphics-path-1.0.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.compose.runtime:runtime-annotation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/b5ec61ecfe80a3fc66c895b441359d51/transformed/runtime-annotation/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-annotation-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/b5ec61ecfe80a3fc66c895b441359d51/transformed/runtime-annotation/AndroidManifest.xml:5:5-44
+MERGED from [androidx.savedstate:savedstate-ktx:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/36793ea240b227d33508165bb6d92d91/transformed/savedstate-ktx-1.3.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.savedstate:savedstate-ktx:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/36793ea240b227d33508165bb6d92d91/transformed/savedstate-ktx-1.3.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.savedstate:savedstate-android:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/54fc3cb3030991ef4843051c9bfee8b3/transformed/savedstate-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.savedstate:savedstate-android:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/54fc3cb3030991ef4843051c9bfee8b3/transformed/savedstate-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.savedstate:savedstate-compose-android:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/e056a9b69b38ddcfdeab5a720bbd8a13/transformed/savedstate-compose-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.savedstate:savedstate-compose-android:1.3.1] /home/bendo01/.gradle/caches/9.6.0/transforms/e056a9b69b38ddcfdeab5a720bbd8a13/transformed/savedstate-compose-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/851f3f762cdd8716d49ca2114938fa1a/transformed/runtime/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/851f3f762cdd8716d49ca2114938fa1a/transformed/runtime/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-saveable-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/f08e5a8ffb08106ae0e2fb8ced4d8dd8/transformed/runtime-saveable/AndroidManifest.xml:5:5-44
+MERGED from [androidx.compose.runtime:runtime-saveable-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/f08e5a8ffb08106ae0e2fb8ced4d8dd8/transformed/runtime-saveable/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:21:5-44
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:21:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-compose-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/52d9d965a97aafdcb50f12687759a35d/transformed/lifecycle-runtime-compose-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-compose-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/52d9d965a97aafdcb50f12687759a35d/transformed/lifecycle-runtime-compose-release/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-livedata-core:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/b43532b61c904cb29e36f582f3f6008a/transformed/lifecycle-livedata-core-2.9.4/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-livedata-core:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/b43532b61c904cb29e36f582f3f6008a/transformed/lifecycle-livedata-core-2.9.4/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/824b37210eb106cc581faf74df5301d9/transformed/lifecycle-viewmodel-ktx-2.9.4/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/824b37210eb106cc581faf74df5301d9/transformed/lifecycle-viewmodel-ktx-2.9.4/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/95b995b5a1464aa7c0ed37dad62e1aa3/transformed/lifecycle-viewmodel-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/95b995b5a1464aa7c0ed37dad62e1aa3/transformed/lifecycle-viewmodel-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/409238193738d4f0aa5faf4a9a8f07bc/transformed/lifecycle-runtime-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/409238193738d4f0aa5faf4a9a8f07bc/transformed/lifecycle-runtime-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-ktx-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/87c21655e441af8bce2b339f2d400daa/transformed/lifecycle-runtime-ktx/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-runtime-ktx-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/87c21655e441af8bce2b339f2d400daa/transformed/lifecycle-runtime-ktx/AndroidManifest.xml:5:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/387c63263d7935ae4f11e5f53afc0603/transformed/lifecycle-viewmodel-savedstate-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/387c63263d7935ae4f11e5f53afc0603/transformed/lifecycle-viewmodel-savedstate-release/AndroidManifest.xml:20:5-44
+MERGED from [androidx.customview:customview-poolingcontainer:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/7a5ddcbf32b2a74630cba11116b5599a/transformed/customview-poolingcontainer-1.0.0/AndroidManifest.xml:20:5-21:38
+MERGED from [androidx.customview:customview-poolingcontainer:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/7a5ddcbf32b2a74630cba11116b5599a/transformed/customview-poolingcontainer-1.0.0/AndroidManifest.xml:20:5-21:38
+MERGED from [androidx.core:core-ktx:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/ce9ee346074bfbbfe207105282905471/transformed/core-ktx-1.17.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.core:core-ktx:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/ce9ee346074bfbbfe207105282905471/transformed/core-ktx-1.17.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.annotation:annotation-experimental:1.4.1] /home/bendo01/.gradle/caches/9.6.0/transforms/81ee801923d252cef8b4c0b32ed91ac3/transformed/annotation-experimental-1.4.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.annotation:annotation-experimental:1.4.1] /home/bendo01/.gradle/caches/9.6.0/transforms/81ee801923d252cef8b4c0b32ed91ac3/transformed/annotation-experimental-1.4.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.core:core-viewtree:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/e73a35e54266916966d77e2d00e0442b/transformed/core-viewtree-1.0.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.core:core-viewtree:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/e73a35e54266916966d77e2d00e0442b/transformed/core-viewtree-1.0.0/AndroidManifest.xml:5:5-44
+MERGED from [androidx.interpolator:interpolator:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/c533669a9f38a2ade45d3e8967a8dca0/transformed/interpolator-1.0.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.interpolator:interpolator:1.0.0] /home/bendo01/.gradle/caches/9.6.0/transforms/c533669a9f38a2ade45d3e8967a8dca0/transformed/interpolator-1.0.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:21:5-44
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:21:5-23:41
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:21:5-23:41
+MERGED from [androidx.tracing:tracing:1.2.0] /home/bendo01/.gradle/caches/9.6.0/transforms/d4fd31573c0a010604b64a62fffc8b5d/transformed/tracing-1.2.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.tracing:tracing:1.2.0] /home/bendo01/.gradle/caches/9.6.0/transforms/d4fd31573c0a010604b64a62fffc8b5d/transformed/tracing-1.2.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d6fd3f889bb6448dcf10d0cc9a7a5431/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/d6fd3f889bb6448dcf10d0cc9a7a5431/transformed/versionedparcelable-1.1.1/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.arch.core:core-runtime:2.2.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bb40cee3c3a90e778be636eac620c20a/transformed/core-runtime-2.2.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.arch.core:core-runtime:2.2.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bb40cee3c3a90e778be636eac620c20a/transformed/core-runtime-2.2.0/AndroidManifest.xml:20:5-44
+	android:targetSdkVersion
+		INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/bendo01/Projects/xsia_xarx/mobile/app/src/main/AndroidManifest.xml
+activity#androidx.compose.ui.tooling.PreviewActivity
+ADDED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:23:9-25:39
+	android:exported
+		ADDED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:25:13-36
+	android:name
+		ADDED from [androidx.compose.ui:ui-tooling-android:1.9.1] /home/bendo01/.gradle/caches/9.6.0/transforms/3e2c15a39530c43d99aac979ef5030d7/transformed/ui-tooling/AndroidManifest.xml:24:13-71
+provider#androidx.startup.InitializationProvider
+ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:24:9-32:20
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:26:9-30:34
+MERGED from [androidx.startup:startup-runtime:1.1.1] /home/bendo01/.gradle/caches/9.6.0/transforms/96dcade5a8fd3b6d5c060d5b34b5609c/transformed/startup-runtime-1.1.1/AndroidManifest.xml:26:9-30:34
+	tools:node
+		ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:28:13-31
+	android:authorities
+		ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:26:13-68
+	android:exported
+		ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:27:13-37
+	android:name
+		ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:25:13-67
+meta-data#androidx.emoji2.text.EmojiCompatInitializer
+ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:29:13-31:52
+	android:value
+		ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:31:17-49
+	android:name
+		ADDED from [androidx.emoji2:emoji2:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/347337c8f30c650bbfe96ca1c5ab2269/transformed/emoji2-1.4.0/AndroidManifest.xml:30:17-75
+permission#${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:22:5-24:47
+	android:protectionLevel
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:24:9-44
+	android:name
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:23:9-81
+permission#com.xsiaxarx.mobile.dev.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:22:5-24:47
+	android:protectionLevel
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:24:9-44
+	android:name
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:23:9-81
+uses-permission#${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:26:5-97
+	android:name
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:26:22-94
+uses-permission#com.xsiaxarx.mobile.dev.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:26:5-97
+	android:name
+		ADDED from [androidx.core:core:1.17.0] /home/bendo01/.gradle/caches/9.6.0/transforms/04d2cd4d011351ef6f0d7b9aaad13149/transformed/core-1.17.0/AndroidManifest.xml:26:22-94
+meta-data#androidx.lifecycle.ProcessLifecycleInitializer
+ADDED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:29:13-31:52
+	android:value
+		ADDED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:31:17-49
+	android:name
+		ADDED from [androidx.lifecycle:lifecycle-process:2.9.4] /home/bendo01/.gradle/caches/9.6.0/transforms/9303634f85e780a229d8b084860f4519/transformed/lifecycle-process-2.9.4/AndroidManifest.xml:30:17-78
+meta-data#androidx.profileinstaller.ProfileInstallerInitializer
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
+	android:value
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
+receiver#androidx.profileinstaller.ProfileInstallReceiver
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
+	android:enabled
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
+	android:exported
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
+	android:permission
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
+	android:directBootAware
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
+intent-filter#action:name:androidx.profileinstaller.action.INSTALL_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
+action#androidx.profileinstaller.action.INSTALL_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
+intent-filter#action:name:androidx.profileinstaller.action.SKIP_FILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
+action#androidx.profileinstaller.action.SKIP_FILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
+intent-filter#action:name:androidx.profileinstaller.action.SAVE_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
+action#androidx.profileinstaller.action.SAVE_PROFILE
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
+intent-filter#action:name:androidx.profileinstaller.action.BENCHMARK_OPERATION
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
+action#androidx.profileinstaller.action.BENCHMARK_OPERATION
+ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
+	android:name
+		ADDED from [androidx.profileinstaller:profileinstaller:1.4.0] /home/bendo01/.gradle/caches/9.6.0/transforms/bc99ed296c375626ca8a880186318f76/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
